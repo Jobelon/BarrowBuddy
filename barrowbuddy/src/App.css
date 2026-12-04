@@ -66,6 +66,16 @@
   overflow-wrap: anywhere;
 }
 
+.suspended-reason {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger-border);
+  border-radius: 12px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  overflow-wrap: anywhere;
+}
+
 .auth-form, .field, .field-pair { display: grid; }
 .auth-form, .field-pair { gap: 14px; }
 .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }

@@ -7,6 +7,7 @@ import type { Chat } from './notificationContext'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { RowSkeleton } from './Skeleton'
 import { ItemPreview } from './StudentListings'
+import { Avatar } from './Avatar'
 
 const isPhone = () => window.matchMedia('(max-width: 760px)').matches
 
@@ -20,6 +21,7 @@ function ChatWindow({ chat, client, studentId, front }: { chat: Chat; client: Su
   const { unread, chats, toggleChat, closeChat } = useNotifications()
   const { thread } = chat
   const name = thread.other_name ?? 'CIT student'
+  const otherId = (studentId === thread.borrower_id ? thread.item?.owner_id : thread.borrower_id) ?? ''
   const count = unread[chat.key] ?? 0
   const [viewingItem, setViewingItem] = useState(false)
   return (
@@ -28,7 +30,7 @@ function ChatWindow({ chat, client, studentId, front }: { chat: Chat; client: Su
         <button type="button" className="chat-window-back" aria-label="Back to conversations"
           onClick={() => leavePhoneChat(() => chats.forEach((open) => closeChat(open.key)))}>←</button>
         <div className="chat-window-title">
-          <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+          <Avatar client={client} userId={otherId} name={name} />
           <span><strong>{name}</strong><small>{thread.item?.name ?? 'Listing conversation'}</small></span>
           {count > 0 && <span className="unread-badge" role="status" aria-label={`${count} unread messages`}>{count}</span>}
         </div>
@@ -50,12 +52,12 @@ function ChatWindow({ chat, client, studentId, front }: { chat: Chat; client: Su
         itemId={thread.item_id} borrowerId={thread.borrower_id} />}
       {viewingItem && <ItemPreview client={client} studentId={studentId} itemId={thread.item_id}
         onClose={() => setViewingItem(false)}
-        other={{ id: studentId === thread.borrower_id ? thread.item?.owner_id ?? '' : thread.borrower_id, name }} />}
+        other={{ id: otherId, name }} />}
     </section>
   )
 }
 
-function ChatLauncher({ client }: { client: SupabaseClient }) {
+function ChatLauncher({ client, studentId }: { client: SupabaseClient; studentId: string }) {
   const { total, unread, tick, openChat } = useNotifications()
   const [open, setOpen] = useState(false)
   const [threads, setThreads] = useState<Thread[] | 'loading' | 'error'>('loading')
@@ -108,7 +110,7 @@ function ChatLauncher({ client }: { client: SupabaseClient }) {
           return <li key={thread.id}>
             <button type="button" className={count ? 'chat-launcher-row unread' : 'chat-launcher-row'}
               onClick={() => { openChat(thread); setOpen(false) }}>
-              <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+              <Avatar client={client} userId={studentId === thread.borrower_id ? thread.item?.owner_id : thread.borrower_id} name={name} />
               <span className="chat-launcher-copy">
                 <strong>{name}</strong>
                 <small>{thread.item?.name ?? 'Listing conversation'}{thread.last_message ? ` · ${thread.last_message}` : ''}</small>
@@ -155,6 +157,6 @@ export function ChatDock({ client, studentId }: { client: SupabaseClient; studen
       {chats.map((chat) => <ChatWindow key={threadKey(chat.thread.item_id, chat.thread.borrower_id)}
         chat={chat} client={client} studentId={studentId} front={chat.key === front} />)}
     </div>}
-    <ChatLauncher client={client} />
+    <ChatLauncher client={client} studentId={studentId} />
   </>
 }

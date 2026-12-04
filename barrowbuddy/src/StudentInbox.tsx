@@ -6,6 +6,7 @@ import { ListingPicture, pictureBucket } from './StudentListings'
 import { RowSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { useNotifications } from './notificationContext'
+import { Avatar } from './Avatar'
 
 type BorrowRequest = {
   id: string
@@ -376,7 +377,7 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
           <section className="borrow-review request-review" aria-labelledby="request-review-title">
             <h3 id="request-review-title">{received && request.status === 'pending' ? 'Review this request' : 'Request details'}</h3>
             <div className="listing-detail-owner">
-              <span className="student-initial" aria-hidden="true">{person.charAt(0).toUpperCase()}</span>
+              <Avatar client={client} userId={received ? request.borrower_id : item?.owner_id} name={person} />
               <div><strong>{person}</strong><p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p></div>
             </div>
             <dl>

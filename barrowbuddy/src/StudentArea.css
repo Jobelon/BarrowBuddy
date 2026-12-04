@@ -836,3 +836,59 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .student-nav a[href="/post"][aria-current] svg { box-shadow: 0 0 0 3px var(--ring), var(--btn-shadow); }
   .student-nav a[href="/post"] { gap: 2px; }
 }
+
+/* Admin console */
+.admin-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; }
+.admin-toolbar .conversation-search { flex: 1 1 320px; margin: 0; }
+.admin-toolbar .inbox-filters { margin: 0; }
+.admin-count { margin: 0 0 10px; font-size: .82rem; }
+.admin-list { display: grid; gap: 10px; }
+.admin-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 16px; }
+.admin-row > .student-initial { width: 44px; height: 44px; }
+.admin-row .request-thumb { width: 64px; height: 64px; }
+.admin-row-main { display: grid; gap: 4px; min-width: 0; }
+.admin-row-main h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 1rem; }
+.admin-row-main h2 .student-pill { font-size: .68rem; }
+.admin-row-sub { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.admin-row-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .78rem; }
+.admin-row-main .request-note { margin-top: 6px; }
+.admin-flag { color: var(--danger-text); font-weight: 700; }
+.admin-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.admin-row-actions button { min-height: 38px; padding-inline: 14px; font-size: .84rem; }
+.admin-more { display: block; margin: 16px auto 0; }
+
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.admin-stat { display: grid; gap: 4px; padding: 16px 18px; color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+.admin-stat:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.admin-stat span { color: var(--muted); font-size: .8rem; font-weight: 650; }
+.admin-stat strong { font-size: 1.9rem; font-weight: 780; letter-spacing: -.03em; line-height: 1.1; }
+.admin-stat small { color: var(--muted); font-size: .76rem; }
+.admin-stat.alert strong { color: var(--danger-text); }
+.admin-overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+.admin-section { padding: 18px; }
+.admin-section h2 { font-size: 1.02rem; margin-bottom: 10px; }
+.admin-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.admin-section-head a { color: var(--wine); font-size: .82rem; font-weight: 700; }
+.admin-overdue, .admin-audit { display: grid; margin: 0; padding: 0; list-style: none; }
+.admin-overdue li, .admin-audit li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.admin-overdue li:first-child, .admin-audit li:first-child { border-top: 0; padding-top: 0; }
+.admin-overdue p, .admin-audit p { margin-top: 2px; font-size: .82rem; overflow-wrap: anywhere; }
+.admin-audit li > div { min-width: 0; font-size: .9rem; }
+.admin-audit small { flex: none; font-size: .74rem; text-align: right; }
+.admin-overdue .request-deadline { flex: none; }
+.admin-signout { cursor: pointer; }
+.admin-signout:disabled { opacity: .6; cursor: progress; }
+
+@media (max-width: 760px) {
+  .student-mobile-actions .admin-signout { display: grid; }
+  .admin-toolbar .inbox-filters { display: flex; width: 100%; overflow-x: auto; }
+  .admin-toolbar .inbox-filters button { flex: 1 0 auto; }
+  .admin-row { grid-template-columns: auto minmax(0, 1fr); padding: 14px; }
+  .admin-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .admin-row-actions button { flex: 1 1 auto; }
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-stat { padding: 14px; }
+  .admin-stat strong { font-size: 1.6rem; }
+  .admin-audit li { flex-direction: column; gap: 4px; }
+  .admin-audit small { text-align: left; }
+}
