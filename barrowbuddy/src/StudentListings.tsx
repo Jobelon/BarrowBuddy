@@ -319,7 +319,8 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
 
   function requestAction(item: Listing, primary = false) {
     if (item.owner_id === studentId) return <small className="listing-owner">Your listing</small>
-    if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox">Request sent · View requests</a>
+    if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox"
+      aria-label={`Request sent for ${item.name}. View your borrow requests`}>Request sent ✓</a>
     if (!primary) return <button className="student-secondary" type="button"
       aria-label={`Plan a borrow request for ${item.name}`} onClick={() => setSelected(item.id)}>Borrow</button>
     const saved = draft?.itemId === item.id ? draft : null
@@ -335,7 +336,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
       </div>
       <label>Campus meetup spot<input name="meetup_spot" type="text" maxLength={120} required
         placeholder="Where would you like to meet?" defaultValue={saved?.meetup} disabled={busy !== null} /></label>
-      <label>Note to the owner <span className="student-muted">(optional)</span>
+      <label><span>Note to the owner <span className="student-muted">(optional)</span></span>
         <textarea name="note" rows={3} maxLength={1000} placeholder="Share a detail about the request."
           defaultValue={saved?.note} disabled={busy !== null} /></label>
       <button className="student-primary" type="submit" disabled={busy !== null}>Review request</button>
@@ -558,7 +559,7 @@ export function MyListings({ client, studentId }: { client: SupabaseClient; stud
         manage={(item) => removing === item.id ? <>
           <p>Remove this listing from Browse? Pending requests will be declined.</p>
           <div className="student-actions">
-            <button type="button" className="student-primary" disabled={busy} onClick={() => void remove(item)}>Confirm removal</button>
+            <button type="button" className="student-danger" disabled={busy} onClick={() => void remove(item)}>Confirm removal</button>
             <button type="button" className="student-secondary" disabled={busy} onClick={() => setRemoving(null)}>Keep listing</button>
           </div>
         </> : <>
@@ -566,7 +567,7 @@ export function MyListings({ client, studentId }: { client: SupabaseClient; stud
             <button type="button" className="student-secondary" disabled={busy} onClick={() => {
               setEditing(item); setRemoving(null); setError(''); setMessage('')
             }}>Edit</button>
-            <button type="button" className="student-secondary" disabled={busy || !item.is_available}
+            <button type="button" className="student-secondary is-danger" disabled={busy || !item.is_available}
               onClick={() => { setRemoving(item.id); setError(''); setMessage('') }}>Remove</button>
           </div>
           {!item.is_available && <small className="student-muted">Mark the item returned before removing it.</small>}
