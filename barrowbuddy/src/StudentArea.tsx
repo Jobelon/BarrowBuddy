@@ -125,12 +125,15 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         <nav className="student-nav" aria-label="Student pages">
           {navPages.map((entry) => (
             <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}
-              aria-label={entry.name}>
+              aria-label={entry.path === '/inbox' && pendingRequestCount
+                ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
               <span className="nav-label" aria-hidden="true">{entry.name}</span>
               <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
               {entry.path === '/messages' && <UnreadBadge />}
+              {entry.path === '/inbox' && pendingRequestCount > 0 && <span className="unread-badge nav-pending" aria-hidden="true">
+                {pendingRequestCount > 99 ? '99+' : pendingRequestCount}</span>}
             </a>
           ))}
         </nav>

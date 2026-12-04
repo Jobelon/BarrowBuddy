@@ -319,7 +319,8 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
 
   function requestAction(item: Listing, primary = false) {
     if (item.owner_id === studentId) return <small className="listing-owner">Your listing</small>
-    if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox">Request sent · View requests</a>
+    if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox"
+      aria-label={`Request sent for ${item.name}. View your borrow requests`}>Request sent ✓</a>
     if (!primary) return <button className="student-secondary" type="button"
       aria-label={`Plan a borrow request for ${item.name}`} onClick={() => setSelected(item.id)}>Borrow</button>
     const saved = draft?.itemId === item.id ? draft : null
