@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ListingConversations } from './ListingMessages'
 import { ListingPicture, pictureBucket } from './StudentListings'
+import { RowSkeleton } from './Skeleton'
 
 type BorrowRequest = {
   id: string
@@ -108,18 +109,25 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     return () => { active = false }
   }, [client, studentId, received, revision, page])
 
-  async function updateRequest(id: string, action: Action, dueAt?: string) {
+  async function updateRequest(request: BorrowRequest, action: Action, extra: ActionExtra = {}) {
     if (busy) return
     setBusy(true)
     setError('')
     setMessage('')
     try {
       const { error } = action === 'accept'
-        ? await client.rpc('accept_borrow_request', { p_request_id: id, p_due_at: dueAt ?? null })
-        : await client.rpc('update_borrow_request', { p_request_id: id, p_action: action })
+        ? await client.rpc('accept_borrow_request', { p_request_id: request.id, p_due_at: extra.dueAt ?? null })
+        : await client.rpc('update_borrow_request', { p_request_id: request.id, p_action: action })
       if (error) throw error
-      setMessage('Request updated.')
       window.dispatchEvent(new Event('borrow-requests-changed'))
+      const notice = noticeFor(request, action, extra)
+      if (!notice) { setMessage('Request updated.'); return }
+      const { error: noticeError } = await client.rpc('send_listing_message', {
+        p_item_id: request.item_id, p_borrower_id: request.borrower_id,
+        p_message_id: crypto.randomUUID(), p_body: notice,
+      })
+      setMessage(noticeError ? 'Request updated, but we couldn’t message the borrower. Let them know in Conversations.'
+        : 'Request updated. The borrower was notified in Conversations.')
     } catch {
       setError('Couldn’t update this request. Check its current status and try again.')
     } finally {
@@ -132,7 +140,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     <div>
       {open && <RequestDetails request={open} received={received} client={client}
         name={names[received ? open.borrower_id : open.item?.owner_id ?? ''] ?? ''} busy={busy}
-        actions={actionsFor(open, received)} onAction={(action, dueAt) => { setOpen(null); void updateRequest(open.id, action, dueAt) }}
+        actions={actionsFor(open, received)} onAction={(action, extra) => { setOpen(null); void updateRequest(open, action, extra) }}
         onClose={() => setOpen(null)} />}
       <div className="inbox-filters" aria-label="Request direction" role="group">
         {(['received', 'sent'] as const).map((option) => (
@@ -146,7 +154,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="student-feedback" role="status">{message}</p>}
-      {result === 'loading' && <p className="student-empty" role="status">Loading requests…</p>}
+      {result === 'loading' && <RowSkeleton label="Loading requests…" avatar={false} count={3} />}
       {result === 'error' && <div className="student-empty" role="alert">
         <p>Couldn’t load requests.</p>
         <button className="student-secondary" onClick={() => setRevision(revision + 1)}>Try again</button>
@@ -177,10 +185,8 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                 </button>
                 <span className="student-pill" data-status={request.status}>{request.status}</span>
                 {actions.length > 0 && <div className="student-actions">
-                  {actions.map((action) => action === 'accept' ? <AcceptRequestForm key={action} request={request}
-                    busy={busy} onAccept={(dueAt) => void updateRequest(request.id, 'accept', dueAt)} /> :
-                    <button key={action} type="button" className={action === 'return' ? 'student-primary' : 'student-secondary'}
-                      disabled={busy} onClick={() => void updateRequest(request.id, action)}>{actionLabels[action]}</button>)}
+                  <RequestActions request={request} actions={actions} busy={busy}
+                    onAction={(action, extra) => void updateRequest(request, action, extra)} />
                 </div>}
               </article>
             )
@@ -201,6 +207,53 @@ function actionsFor(request: BorrowRequest, received: boolean): Action[] {
   return received && request.status === 'accepted' ? ['return'] : []
 }
 
+type ActionExtra = { dueAt?: string; note?: string }
+
+function noticeFor(request: BorrowRequest, action: Action, extra: ActionExtra) {
+  const item = request.item?.name ?? 'this item'
+  if (action === 'decline') {
+    const note = extra.note?.trim()
+    return `Your borrow request for ${item} was declined.${note ? `\n\nNote from the owner: ${note}` : ''}`.slice(0, 1000)
+  }
+  if (action === 'accept') {
+    const due = extra.dueAt ?? request.requested_end_at
+    return `Your borrow request for ${item} was accepted.${due
+      ? ` Please return it by ${new Date(due).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.` : ''}${
+      request.meetup_spot ? ` Meetup: ${request.meetup_spot}.` : ''}`
+  }
+  return null
+}
+
+function RequestActions({ request, actions, busy, onAction }: {
+  request: BorrowRequest; actions: Action[]; busy: boolean; onAction: (action: Action, extra?: ActionExtra) => void
+}) {
+  return <>{actions.map((action) => action === 'accept'
+    ? <AcceptRequestForm key={action} request={request} busy={busy} onAccept={(dueAt) => onAction('accept', { dueAt })} />
+    : action === 'decline'
+      ? <DeclineRequestForm key={action} busy={busy} onDecline={(note) => onAction('decline', { note })} />
+      : <button key={action} type="button" disabled={busy}
+        className={action === 'return' ? 'student-primary' : 'student-secondary'}
+        onClick={() => onAction(action)}>{actionLabels[action]}</button>)}</>
+}
+
+function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (note: string) => void }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <button type="button" className="student-secondary" disabled={busy}
+    aria-expanded={false} onClick={() => setOpen(true)}>{actionLabels.decline}</button>
+  return <form className="request-decline" onSubmit={(event) => {
+    event.preventDefault()
+    onDecline(String(new FormData(event.currentTarget).get('note') ?? ''))
+  }}>
+    <label>Note to the borrower <span className="student-muted">(optional)</span>
+      <textarea name="note" rows={2} maxLength={500} autoFocus disabled={busy}
+        placeholder="e.g. Sorry, I need it that week. Try again next month!" /></label>
+    <div className="student-actions">
+      <button type="submit" className="student-danger" disabled={busy}>Decline request</button>
+      <button type="button" className="student-secondary" disabled={busy} onClick={() => setOpen(false)}>Keep it</button>
+    </div>
+  </form>
+}
+
 const statusNotes: Record<BorrowRequest['status'], string> = {
   pending: 'Waiting for the owner to respond.', accepted: 'Approved. Use Conversations to arrange pickup.',
   declined: 'The owner declined this request.', cancelled: 'This request was cancelled.', returned: 'The item has been returned.',
@@ -208,7 +261,7 @@ const statusNotes: Record<BorrowRequest['status'], string> = {
 
 function RequestDetails({ request, received, client, name, busy, actions, onAction, onClose }: {
   request: BorrowRequest; received: boolean; client: SupabaseClient; name: string
-  busy: boolean; actions: Action[]; onAction: (action: Action, dueAt?: string) => void; onClose: () => void
+  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [imageUrl, setImageUrl] = useState<string>()
@@ -256,10 +309,7 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
             <div><strong>{person}</strong><p className="student-muted">{received ? 'Borrower' : 'Owner'} · Verified CIT student</p></div>
           </div>
           <div className="student-actions listing-detail-actions">
-            {actions.map((action) => action === 'accept' ? <AcceptRequestForm key={action} request={request} busy={busy}
-              onAccept={(dueAt) => onAction('accept', dueAt)} /> : <button key={action} type="button" disabled={busy}
-              className={action === 'return' ? 'student-primary' : 'student-secondary'}
-              onClick={() => onAction(action)}>{actionLabels[action]}</button>)}
+            <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
           </div>
         </div>
       </div>

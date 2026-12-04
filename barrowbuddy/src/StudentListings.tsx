@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent, ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
+import { ListingSkeleton } from './Skeleton'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -244,7 +245,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
     </form>
   }
 
-  if (result === 'loading') return <p className="student-empty" role="status">Loading listings…</p>
+  if (result === 'loading') return <ListingSkeleton />
   if (result === 'error') return <div className="student-empty" role="alert">
     <p>Couldn’t load listings.</p><button className="student-secondary" onClick={onRetry}>Try again</button>
   </div>
