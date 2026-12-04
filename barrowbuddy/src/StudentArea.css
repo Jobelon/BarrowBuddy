@@ -46,6 +46,22 @@
 .student-nav svg { width: 20px; height: 20px; flex: none; }
 .student-nav a:hover { background: var(--tint); color: var(--ink); }
 .student-nav a[aria-current] { background: var(--tint); color: var(--wine); font-weight: 700; }
+.student-controls > summary { list-style: none; cursor: pointer; }
+.student-controls > summary::-webkit-details-marker { display: none; }
+.student-controls-sidebar > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px;
+  border-radius: 12px; color: var(--muted); font-size: .94rem; font-weight: 600;
+}
+.student-controls-sidebar > summary:hover,
+.student-controls-sidebar[open] > summary,
+.student-controls-sidebar:has(a[aria-current]) > summary { background: var(--tint); color: var(--wine); }
+.student-controls-sidebar > summary svg { width: 20px; height: 20px; flex: none; }
+.student-controls-chevron { margin-left: auto; transition: transform .18s ease; }
+.student-controls-sidebar[open] .student-controls-chevron { transform: rotate(180deg); }
+.student-controls-sidebar .student-controls-list {
+  display: grid; gap: 3px; margin: 4px 0 8px 20px; padding-left: 8px; border-left: 1px solid var(--border);
+}
+.student-controls-mobile { display: none; }
 .student-account-tools {
   display: grid;
   grid-template-columns: 40px 40px 40px minmax(0, 1fr);
@@ -376,6 +392,26 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .student-shell { display: block; }
   .student-rail { display: contents; }
   .student-rail > .student-brand, .student-account-tools { display: none; }
+  .student-controls-sidebar { display: none; }
+  .student-controls-mobile { display: block; position: relative; }
+  .student-controls-mobile > summary { cursor: pointer; }
+  .student-controls-mobile:is([open], :has(a[aria-current])) > summary { outline: 2px solid var(--wine); outline-offset: 2px; }
+  .student-controls-mobile .student-controls-list {
+    position: absolute; z-index: 5; top: calc(100% + 12px); right: 0;
+    display: grid; gap: 2px; width: min(230px, calc(100vw - 20px)); padding: 10px;
+    border: 1px solid var(--border); border-radius: 16px;
+    background: var(--surface); box-shadow: var(--shadow-pop);
+  }
+  .student-controls-mobile .student-controls-list > strong { padding: 5px 10px; font-size: .78rem; color: var(--muted); }
+  .student-controls-mobile .student-controls-list a {
+    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px;
+    border-radius: 10px; color: var(--muted); font-size: .9rem; font-weight: 600; text-decoration: none;
+  }
+  .student-controls-mobile .student-controls-list a:hover,
+  .student-controls-mobile .student-controls-list a[aria-current] { background: var(--tint); color: var(--wine); }
+  .student-controls-mobile .student-controls-list svg { width: 20px; height: 20px; flex: none; }
+  .student-controls-mobile .nav-label { display: inline; }
+  .student-controls-mobile .nav-label-short { display: none; }
   .student-mobile-header { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(14px); }
   .student-mobile-header .student-brand { font-size: 1.15rem; }
   .student-mobile-actions { display: flex; align-items: center; gap: 7px; }
@@ -826,12 +862,11 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .request-row-actions { grid-column: 1 / -1; display: flex; }
 }
 
-/* Phone tab bar: five tabs. Profile lives on the header avatar and My listings on Home/Post. */
+/* Phone tab bar: five primary pages. The header avatar opens Controls. */
 .nav-pending { display: none; }
 @media (max-width: 760px) {
-  .student-nav a:is([href="/my-listings"], [href="/profile"]) { display: none; }
   .nav-pending { display: grid; }
-  .student-top-actions, .student-nav a[href="/rating"] { display: none; }
+  .student-top-actions { display: none; }
   /* Post is an action, not a place: a compact filled square that never looks like the selected tab. */
   .student-nav a[href="/post"] svg, .student-nav a[href="/post"][aria-current] svg {
     width: 20px; height: 20px; padding: 6px; border-radius: 11px;
@@ -935,4 +970,5 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 10px; }
   .student-shell:not(.admin-shell) .student-mobile-header .student-brand { font-size: 1rem; }
   .student-shell:not(.admin-shell) .student-mobile-actions > :is(.student-initial, .dark-toggle, .student-notification, .admin-signout) { width: 36px; height: 36px; }
+  .student-shell:not(.admin-shell) .student-controls-mobile > summary { width: 36px; height: 36px; }
 }

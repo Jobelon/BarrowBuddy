@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { ProfileDetails } from './auth'
@@ -30,6 +30,9 @@ const pages = [
   { name: 'My Rating', short: 'Rating', path: '/rating', icon: 'M12 2l2.9 6 6.6 1-4.8 4.7 1.1 6.6L12 17.2l-5.8 3.1 1.1-6.6L2.5 9l6.6-1z' },
 ] as const
 
+type StudentPage = (typeof pages)[number]
+const primaryPages = pages.filter((entry) => !['/my-listings', '/profile', '/rating'].includes(entry.path))
+const controlPages = pages.filter((entry) => ['/my-listings', '/profile', '/rating'].includes(entry.path))
 
 function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -46,6 +49,71 @@ function BorrowNotifications({ count, active }: { count: number; active: boolean
     </svg>
     {count > 0 && <span className="student-notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
   </a>
+}
+
+function PageLink({ entry, active, pendingRequestCount, onClick }: {
+  entry: StudentPage; active: boolean; pendingRequestCount: number; onClick?: () => void
+}) {
+  return <a href={entry.path} aria-current={active ? 'page' : undefined} onClick={onClick}
+    aria-label={entry.path === '/inbox' && pendingRequestCount
+      ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
+    <span className="nav-label" aria-hidden="true">{entry.name}</span>
+    <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
+    {entry.path === '/messages' && <UnreadBadge />}
+    {entry.path === '/inbox' && pendingRequestCount > 0 && <span className="unread-badge nav-pending" aria-hidden="true">
+      {pendingRequestCount > 99 ? '99+' : pendingRequestCount}</span>}
+  </a>
+}
+
+function ControlsMenu({ page, initial, pictureUrl, mobile = false }: {
+  page: StudentPage; initial: string; pictureUrl: string | null; mobile?: boolean
+}) {
+  const details = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    if (!mobile && controlPages.some((entry) => entry.path === page.path) && details.current) {
+      details.current.open = true
+    }
+  }, [mobile, page.path])
+
+  useEffect(() => {
+    if (!mobile) return
+    const closeOutside = (event: PointerEvent) => {
+      if (details.current && !details.current.contains(event.target as Node)) details.current.open = false
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && details.current?.open) {
+        details.current.open = false
+        details.current.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [mobile])
+
+  return <details ref={details} className={`student-controls ${mobile ? 'student-controls-mobile' : 'student-controls-sidebar'}`}>
+    {mobile ? <summary className="student-initial" aria-label="Controls menu">
+      {pictureUrl ? <img src={pictureUrl} alt="" /> : initial}
+    </summary> : <summary>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M18.4 5.6l-2.1 2.1m-8.6 8.6-2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8" />
+      </svg>
+      <span>Controls</span>
+      <span className="student-controls-chevron" aria-hidden="true">⌄</span>
+    </summary>}
+    <div className="student-controls-list" aria-label="Controls">
+      {mobile && <strong>Controls</strong>}
+      {controlPages.map((entry) => <PageLink key={entry.path} entry={entry} active={page.path === entry.path}
+        pendingRequestCount={0} onClick={() => { if (details.current) details.current.open = false }} />)}
+    </div>
+  </details>
 }
 
 type StudentAreaProps = {
@@ -122,19 +190,9 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
         </a>
         <nav className="student-nav" aria-label="Student pages">
-          {pages.map((entry) => (
-            <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}
-              aria-label={entry.path === '/inbox' && pendingRequestCount
-                ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
-              <span className="nav-label" aria-hidden="true">{entry.name}</span>
-              <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
-              {entry.path === '/messages' && <UnreadBadge />}
-              {entry.path === '/inbox' && pendingRequestCount > 0 && <span className="unread-badge nav-pending" aria-hidden="true">
-                {pendingRequestCount > 99 ? '99+' : pendingRequestCount}</span>}
-            </a>
-          ))}
+          {primaryPages.map((entry) => <PageLink key={entry.path} entry={entry}
+            active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
+          <ControlsMenu page={page} initial={initial} pictureUrl={pictureUrl} />
         </nav>
         <div className="student-account-tools">
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
@@ -146,7 +204,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
       <header className="student-mobile-header">
         <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
         <div className="student-mobile-actions">
-          <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
+          <ControlsMenu page={page} initial={initial} pictureUrl={pictureUrl} mobile />
           <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
