@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { ProfileFields, SubmitButton } from './AuthFields'
 import { profileColumns, readProfile } from './auth'
 import type { ProfileDetails } from './auth'
+import { announceProfilePicture, profilePictureBucket as pictureBucket, useProfilePicture } from './profilePicture'
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
-const pictureBucket = 'profile-pictures'
 
 type ProfileProps = {
   client: SupabaseClient; user: User; profile: ProfileDetails
@@ -15,31 +15,11 @@ type ProfileProps = {
 }
 
 export function StudentProfile({ client, user, profile, onProfileSaved, onSignOut, signingOut, signOutError }: ProfileProps) {
-  const [picture, setPicture] = useState<Blob | null>(null)
-  const pictureImage = useRef<HTMLImageElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const id = user.id
-
-  useEffect(() => {
-    let active = true
-    async function loadPicture() {
-      const { data } = await client.from('profiles').select('avatar_path').eq('id', id).maybeSingle()
-      if (!active || !data?.avatar_path) return
-      const { data: avatar } = await client.storage.from(pictureBucket).download(data.avatar_path)
-      if (active) setPicture((current) => current ?? avatar)
-    }
-    void loadPicture().catch(() => {})
-    return () => { active = false }
-  }, [client, id])
-
-  useEffect(() => {
-    if (!picture || !pictureImage.current) return
-    const url = URL.createObjectURL(picture)
-    pictureImage.current.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [picture])
+  const pictureUrl = useProfilePicture(client, id)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -79,7 +59,7 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
         const { error: saveError } = await client.from('profiles').update({ avatar_path: path }).eq('id', id)
           .select('avatar_path').single()
         if (saveError) throw saveError
-        setPicture(upload)
+        announceProfilePicture(upload)
         const input = form.elements.namedItem('picture')
         if (input instanceof HTMLInputElement) input.value = ''
       }
@@ -99,7 +79,7 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
       </div>
       <section className="student-panel student-form-panel">
         <div className="student-profile-identity">
-          {picture ? <img ref={pictureImage} alt="Your profile picture" width="64" height="64" />
+          {pictureUrl ? <img src={pictureUrl} alt="Your profile picture" width="64" height="64" />
             : <span className="student-initial" aria-hidden="true">{profile.full_name.slice(0, 1).toUpperCase()}</span>}
           <div><h2>{profile.full_name}</h2><p className="student-muted">{user.email}</p></div>
           <span className="student-pill" data-status="available">Verified CIT email</span>
