@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { threadKey, useNotifications } from './notificationContext'
 import { MessageSkeleton, RowSkeleton } from './Skeleton'
+import { searchConversations, useDebounced } from './conversationSearch'
 
 export type Thread = {
   id: string
@@ -18,6 +19,19 @@ export type Thread = {
 type Message = { id: string; sender_id: string; body: string; created_at: string }
 const messagePageSize = 40
 const threadPageSize = 20
+
+export function ConversationSearch({ value, onChange, label = 'Search conversations' }: {
+  value: string; onChange: (value: string) => void; label?: string
+}) {
+  return <div className="conversation-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
+    </svg>
+    <input type="search" value={value} onChange={(event) => onChange(event.target.value)}
+      placeholder="Search by name, item, or message" aria-label={label} enterKeyHint="search" />
+  </div>
+}
+
 
 export function MessageThread({ client, studentId, itemId, borrowerId }: {
   client: SupabaseClient; studentId: string; itemId: string; borrowerId: string
@@ -155,10 +169,10 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
 
 export function ListingConversations({ client, studentId }: { client: SupabaseClient; studentId: string }) {
   const [result, setResult] = useState<Thread[] | 'loading' | 'error'>('loading')
-  const [selected, setSelected] = useState<Thread | null>(null)
-  const [showItem, setShowItem] = useState(false)
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
+  const [query, setQuery] = useState('')
+  const search = useDebounced(query.trim())
   const [today] = useState(() => new Date().toDateString())
   const [deepLinkItemId, setDeepLinkItemId] = useState(() => new URLSearchParams(window.location.search).get('item_id'))
   const { unread, tick, openChat } = useNotifications()
@@ -166,10 +180,14 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
   useEffect(() => {
     let active = true
     async function load() {
-      const start = page * threadPageSize
       try {
+        if (search) {
+          const found = await searchConversations(client, search)
+          if (active) setResult(found)
+          return
+        }
         const { data, error } = await client.rpc('list_listing_conversations', {
-          p_offset: start, p_limit: threadPageSize,
+          p_offset: page * threadPageSize, p_limit: threadPageSize,
         })
         if (!active) return
         setResult(error || !Array.isArray(data) ? 'error' : data as Thread[])
@@ -179,7 +197,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
     }
     void load()
     return () => { active = false }
-  }, [client, page, revision, tick])
+  }, [client, page, revision, tick, search])
 
   useEffect(() => {
     if (!deepLinkItemId) return
@@ -201,7 +219,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
         }
         const { data: otherName } = await client.rpc('get_profile_name', { p_profile_id: data.item.owner_id })
         if (!active) return
-        setSelected({
+        const thread: Thread = {
           id: data.id,
           item_id: data.item_id,
           borrower_id: data.borrower_id,
@@ -210,7 +228,8 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
           last_message: null,
           activity_at: data.created_at,
           total_count: 0,
-        })
+        }
+        openChat(thread)
         setDeepLinkItemId(null)
         const url = new URL(window.location.href)
         url.searchParams.delete('item_id')
@@ -221,75 +240,52 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
     }
     void openLinkedConversation()
     return () => { active = false }
-  }, [client, deepLinkItemId, studentId])
+  }, [client, deepLinkItemId, studentId, openChat])
 
-  if (selected) {
-    const name = selected.other_name ?? 'CIT student'
-    const item = selected.item
-    return <div className="student-panel listing-inbox-thread">
-      <header className="listing-conversation-header">
-        <button type="button" className="listing-back" aria-label="Back to messages" onClick={() => {
-          setSelected(null)
-          setPage(0)
-          setRevision((value) => value + 1)
-        }}>←</button>
-        <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
-        <div><h2>{name}</h2><p className="student-muted">Verified CIT student</p></div>
-        <button type="button" className="listing-popout student-secondary"
-          aria-label={`Open floating chat with ${name}`} title="Open floating chat"
-          onClick={() => {
-            openChat(selected)
-            setSelected(null)
-            setShowItem(false)
-          }}>Pop out chat</button>
-      </header>
-      {item && <div className="listing-conversation-item">
-        <div><h3>{item.name}</h3><p>{item.category} · {item.is_available ? 'Available to borrow' : 'Currently unavailable'}</p></div>
-        <button className="student-secondary" type="button" aria-expanded={showItem}
-          onClick={() => setShowItem(!showItem)}>{showItem ? 'Hide item' : 'View item'}</button>
-        {showItem && <p className="listing-detail-description">{item.description || 'No description provided.'}</p>}
-      </div>}
-      <MessageThread client={client} studentId={studentId} itemId={selected.item_id} borrowerId={selected.borrower_id} />
-    </div>
-  }
-  if (result === 'loading') return <RowSkeleton label="Loading conversations…" />
-  if (result === 'error') return <div className="student-empty" role="alert">
+  const searchBox = <ConversationSearch value={query} onChange={(value) => {
+    setQuery(value)
+    setPage(0)
+  }} />
+  if (result === 'loading') return <>{searchBox}<RowSkeleton label="Loading conversations…" /></>
+  if (result === 'error') return <>{searchBox}<div className="student-empty" role="alert">
     <p>Couldn’t load conversations.</p>
     <button type="button" className="student-secondary" onClick={() => setRevision(revision + 1)}>Try again</button>
-  </div>
+  </div></>
 
-  const count = result[0]?.total_count ?? 0
-  const more = (page + 1) * threadPageSize < count
+  const count = search ? result.length : result[0]?.total_count ?? 0
+  const more = !search && (page + 1) * threadPageSize < count
   return (
     <>
+      {searchBox}
       <section className="student-panel conversation-list" aria-label="Conversations">
-        <h2>{count} {count === 1 ? 'conversation' : 'conversations'}</h2>
-        {!result.length && <p className="conversation-empty">No conversations yet. Open a listing to message its owner.</p>}
+        <h2 aria-live="polite">{search
+          ? `${count} ${count === 1 ? 'match' : 'matches'} for “${search}”`
+          : `${count} ${count === 1 ? 'conversation' : 'conversations'}`}</h2>
+        {!result.length && <p className="conversation-empty">{search
+          ? 'No conversations match your search.'
+          : 'No conversations yet. Open a listing to message its owner.'}</p>}
         <ul>
           {result.map((thread) => {
             const name = thread.other_name ?? 'CIT student'
             const date = new Date(thread.activity_at)
             const count = unread[threadKey(thread.item_id, thread.borrower_id)] ?? 0
             return <li key={thread.id}>
-              <button type="button" className={count ? 'conversation-row unread' : 'conversation-row'} onClick={() => { setShowItem(false); setSelected(thread) }}>
+              <button type="button" className={count ? 'conversation-row unread' : 'conversation-row'}
+                aria-label={`Chat with ${name} about ${thread.item?.name ?? 'this listing'}${count ? `, ${count} unread` : ''}`}
+                onClick={() => openChat(thread)}>
                 <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
                 <span className="conversation-row-copy">
                   <strong>{name}</strong>
                   <span className="conversation-item-name">{thread.item?.name ?? 'Listing conversation'}</span>
                   <span className="conversation-preview">{thread.last_message ?? 'No messages yet'}</span>
                 </span>
-                <time dateTime={thread.activity_at}>{date.toDateString() === today
-                  ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
-                  : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
-                {count > 0 && <span className="unread-badge" aria-label={`${count} unread`}>{count}</span>}
+                <span className="conversation-meta">
+                  <time dateTime={thread.activity_at}>{date.toDateString() === today
+                    ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
+                    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+                  {count > 0 && <span className="unread-badge" aria-hidden="true">{count}</span>}
+                </span>
               </button>
-              <button type="button" className="conversation-popout"
-                aria-label={`Open floating chat with ${name} about ${thread.item?.name ?? 'this listing'}`}
-                title="Open floating chat" onClick={() => {
-                  setShowItem(false)
-                  if (window.matchMedia('(max-width: 760px)').matches) setSelected(thread)
-                  else openChat(thread)
-                }}>Open chat</button>
             </li>
           })}
         </ul>

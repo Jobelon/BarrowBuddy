@@ -9,6 +9,8 @@ import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
+import { AdminReports } from './Reports'
+import { useIsAdmin } from './adminAccess'
 import './StudentArea.css'
 
 function ProfileAvatar({ initial, pictureUrl }: { initial: string; pictureUrl: string | null }) {
@@ -21,12 +23,13 @@ const pages = [
   { name: 'Home', path: '/home', icon: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7' },
   { name: 'Browse', path: '/browse', icon: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z' },
   { name: 'Post', path: '/post', icon: 'M12 5v14M5 12h14' },
-  { name: 'My listings', path: '/my-listings', icon: 'M20 7 12 3 4 7v10l8 4 8-4z M4 7l8 4 8-4 M12 11v10' },
-  { name: 'Conversations', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
-  { name: 'Borrow requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
+  { name: 'My listings', short: 'Listings', path: '/my-listings', icon: 'M20 7 12 3 4 7v10l8 4 8-4z M4 7l8 4 8-4 M12 11v10' },
+  { name: 'Conversations', short: 'Chats', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
+  { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
 ] as const
-const studentRoutes = pages
+const adminPage = { name: 'Reports', short: 'Reports', path: '/admin', icon: 'M5 21V4 M5 4h11l-2 4 2 4H5' } as const
+const studentRoutes = [...pages, adminPage]
 
 function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -60,6 +63,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
   const firstName = profile.full_name.split(/\s+/)[0]
   const initial = firstName.slice(0, 1).toUpperCase()
   const pictureUrl = useProfilePicture(client, user.id)
+  const isAdmin = useIsAdmin(client, user.id)
+  const navPages = isAdmin ? [...pages, adminPage] : pages
 
   useEffect(() => {
     let active = true
@@ -118,11 +123,13 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
         </a>
         <nav className="student-nav" aria-label="Student pages">
-          {pages.map((entry) => (
-            <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}>
+          {navPages.map((entry) => (
+            <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}
+              aria-label={entry.name}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
-              <span>{entry.name}</span>
+              <span className="nav-label" aria-hidden="true">{entry.name}</span>
+              <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
               {entry.path === '/messages' && <UnreadBadge />}
             </a>
           ))}
@@ -131,7 +138,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
           <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
-          <a className="student-identity-copy" href="/profile">
+          <a className="student-identity-copy" href="/profile" title={profile.full_name}>
             <span>{profile.full_name}</span><small>CIT student</small>
           </a>
         </div>
@@ -151,6 +158,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/my-listings' && <MyListings client={client} studentId={user.id} />}
         {page.path === '/messages' && <StudentConversations client={client} studentId={user.id} />}
         {page.path === '/inbox' && <BorrowRequestsPage client={client} studentId={user.id} />}
+        {page.path === '/admin' && (isAdmin ? <AdminReports client={client} studentId={user.id} />
+          : <div className="student-empty"><p>Only system administrators can open this page.</p></div>)}
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
           onProfileSaved={onProfileSaved} onSignOut={onSignOut} signingOut={signingOut} signOutError={signOutError} />}
       </main>
