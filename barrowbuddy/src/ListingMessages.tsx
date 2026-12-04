@@ -278,10 +278,12 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
                   <span className="conversation-item-name">{thread.item?.name ?? 'Listing conversation'}</span>
                   <span className="conversation-preview">{thread.last_message ?? 'No messages yet'}</span>
                 </span>
-                <time dateTime={thread.activity_at}>{date.toDateString() === today
-                  ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
-                  : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
-                {count > 0 && <span className="unread-badge" aria-label={`${count} unread`}>{count}</span>}
+                <span className="conversation-meta">
+                  <time dateTime={thread.activity_at}>{date.toDateString() === today
+                    ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
+                    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+                  {count > 0 && <span className="unread-badge" aria-label={`${count} unread`}>{count}</span>}
+                </span>
               </button>
               <button type="button" className="conversation-popout"
                 aria-label={`Open floating chat with ${name} about ${thread.item?.name ?? 'this listing'}`}

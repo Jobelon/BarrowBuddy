@@ -178,7 +178,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   {request.requested_start_at && request.requested_end_at && <span className="request-deadline">
                     Proposed: {new Date(request.requested_start_at).toLocaleDateString()} – {new Date(request.requested_end_at).toLocaleDateString()}
                   </span>}
-                  {request.meetup_spot && <span className="request-deadline">Meetup: {request.meetup_spot}</span>}
+                  {request.meetup_spot && <span className="request-deadline request-meetup">Meetup: {request.meetup_spot}</span>}
                   {request.borrower_note && <span className="request-note">Note: {request.borrower_note}</span>}
                   {request.due_at && <span className="request-deadline">Return by {new Date(request.due_at).toLocaleString()}
                     {overdue && <strong> · Overdue</strong>}</span>}

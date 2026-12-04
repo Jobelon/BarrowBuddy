@@ -605,3 +605,51 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .student-danger:not(:disabled):hover { background: #9c2741; }
 .student-danger:disabled { opacity: .55; cursor: default; }
 .student-pill[data-status="declined"] { background: var(--danger-bg); color: var(--danger-text); }
+
+/* Layout polish: long names and long text */
+.student-account-tools {
+  grid-template-columns: 42px 42px minmax(0, 1fr);
+  grid-template-areas: "avatar name name" "toggle bell .";
+  row-gap: 12px;
+}
+.student-account-tools > .student-initial { grid-area: avatar; width: 40px; height: 40px; }
+.student-account-tools > .dark-toggle { grid-area: toggle; }
+.student-account-tools > .student-notification { grid-area: bell; }
+.student-account-tools > .student-identity-copy { grid-area: name; overflow-wrap: normal; }
+.student-identity-copy > span, .student-identity-copy small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-label-short { display: none; }
+
+.listing-card-content { display: flex; flex: 1; flex-direction: column; align-items: flex-start; }
+.listing-card-content > * { max-width: 100%; }
+.listing-card-content h3, .listing-card-description, .request-open h2, .request-open .request-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.listing-card-content h3 { -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.25; }
+.listing-card-description { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.45; }
+.listing-card-content > :last-child:not(p, h3, .listing-tags) { margin-top: auto; padding-top: 4px; }
+
+.listing-detail-description.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.listing-more { justify-self: start; margin-top: -6px; padding: 4px 0; border: 0; background: none; color: var(--wine); font-size: .86rem; font-weight: 650; }
+.listing-more:hover { text-decoration: underline; }
+
+.conversation-meta { display: grid; justify-items: end; gap: 6px; }
+
+.request-open h2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.request-open .request-note { -webkit-line-clamp: 2; line-clamp: 2; }
+.request-meetup { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.request-open > * { max-width: 100%; }
+
+@media (max-width: 760px) {
+  .nav-label { display: none; }
+  .nav-label-short { display: inline; }
+  .student-nav .unread-badge {
+    position: absolute; top: 4px; left: calc(50% + 4px); margin: 0;
+    min-width: 18px; height: 18px; padding: 0 5px; font-size: .62rem; border: 2px solid var(--surface);
+  }
+  .request-row { align-items: flex-start; }
+  .request-open { flex-basis: 100%; }
+  .listing-card-description { -webkit-line-clamp: 2; line-clamp: 2; }
+}

@@ -85,7 +85,10 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
   const [owner, setOwner] = useState('')
   const [startingConversation, setStartingConversation] = useState(false)
   const [conversationError, setConversationError] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const isOwner = item.owner_id === studentId
+  const description = item.description || 'No description provided.'
+  const longDescription = description.length > 280 || description.split('\n').length > 5
 
   useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => {
@@ -132,7 +135,11 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
             </span>
           </div>
           <h2 id="listing-detail-title">{item.name}</h2>
-          <p className="listing-detail-description">{item.description || 'No description provided.'}</p>
+          <p id="listing-detail-description" className={longDescription && !expanded
+            ? 'listing-detail-description clamped' : 'listing-detail-description'}>{description}</p>
+          {longDescription && <button type="button" className="listing-more" aria-expanded={expanded}
+            aria-controls="listing-detail-description" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Show less' : 'Show more'}</button>}
           <p className="student-muted">Listed <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString()}</time></p>
           <div className="listing-detail-owner">
             <span className="student-initial" aria-hidden="true">{owner.charAt(0).toUpperCase() || 'C'}</span>
@@ -267,8 +274,8 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
               </span>
               <span className="student-pill">{item.category}</span>
             </div>
-            <h3>{item.name}</h3>
-            <p>{item.description || 'No description provided.'}</p>
+            <h3 title={item.name}>{item.name}</h3>
+            <p className="listing-card-description">{item.description || 'No description provided.'}</p>
             {quickRequest && requestAction(item)}
             {manage?.(item)}
           </div>
