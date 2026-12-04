@@ -1,19 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ListingConversations } from './ListingMessages'
+import { ListingPicture, pictureBucket } from './StudentListings'
+import { RowSkeleton } from './Skeleton'
+import { ReportButton } from './Reports'
+import { useNotifications } from './notificationContext'
+import { Avatar } from './Avatar'
 
 type BorrowRequest = {
   id: string
   borrower_id: string
   created_at: string
-  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'returned'
-  due_at: string | null
+  item_id: string
+  accepted_at: string | null
   returned_at: string | null
+  due_at: string | null
   requested_start_at: string | null
   requested_end_at: string | null
   meetup_spot: string | null
   borrower_note: string | null
-  item: { name: string; owner_id: string } | null
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'returned'
+  item: {
+    name: string; owner_id: string; description: string; category: string
+    image_path: string | null; is_available: boolean
+  } | null
 }
 type Action = 'accept' | 'decline' | 'cancel' | 'return'
 const actionLabels: Record<Action, string> = {
@@ -21,36 +32,78 @@ const actionLabels: Record<Action, string> = {
 }
 const pageSize = 12
 
-export function StudentMessages({ client, studentId, showRequests }: {
-  client: SupabaseClient; studentId: string; showRequests: boolean
+type StatusView = 'all' | 'pending' | 'active' | 'past'
+const statusViews: Record<StatusView, { label: string; statuses: BorrowRequest['status'][] }> = {
+  all: { label: 'All', statuses: [] },
+  pending: { label: 'Pending', statuses: ['pending'] },
+  active: { label: 'On loan', statuses: ['accepted'] },
+  past: { label: 'Past', statuses: ['returned', 'declined', 'cancelled'] },
+}
+const statusLabels: Record<BorrowRequest['status'], string> = {
+  pending: 'Pending', accepted: 'On loan', declined: 'Declined', cancelled: 'Cancelled', returned: 'Returned',
+}
+
+function emptyMessage(direction: 'received' | 'sent', view: StatusView) {
+  if (view === 'pending') return direction === 'received' ? 'No requests waiting for you.' : 'None of your requests are waiting.'
+  if (view === 'active') return direction === 'received' ? 'None of your items are on loan.' : 'You aren’t borrowing anything right now.'
+  if (view === 'past') return 'No past requests yet.'
+  return direction === 'received' ? 'No one has asked to borrow your items yet.' : 'You haven’t requested anything yet.'
+}
+
+const sameYear = (date: Date) => date.getFullYear() === new Date().getFullYear()
+function shortDate(value: string) {
+  const date = new Date(value)
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear(date) ? {} : { year: 'numeric' }) })
+}
+function dueDate(value: string) {
+  const date = new Date(value)
+  return date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+function borrowPeriod(startValue: string, endValue: string) {
+  const start = new Date(startValue)
+  const end = new Date(endValue)
+  const days = Math.max(1, Math.round((new Date(end.toDateString()).getTime() - new Date(start.toDateString()).getTime()) / 86_400_000) + 1)
+  return `${shortDate(startValue)} – ${shortDate(endValue)} · ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+export function StudentConversations({ client, studentId }: {
+  client: SupabaseClient; studentId: string
 }) {
   return (
     <>
       <div className="student-page-heading">
         <p className="student-eyebrow">Your activity</p>
-        <h1>{showRequests ? 'Borrow requests' : 'Messages'}</h1>
-        <p>{showRequests ? 'Track requests you’ve sent and manage requests for your items.'
-          : 'Chat privately with other CIT students about items and pickup details.'}</p>
+        <h1>Conversations</h1>
+        <p>Chat privately with other CIT students about listings and pickup details.</p>
       </div>
-      <nav className="inbox-filters" aria-label="Messages and requests">
-        <a href="/messages" aria-current={showRequests ? undefined : 'page'}>Conversations</a>
-        <a href="/inbox" aria-current={showRequests ? 'page' : undefined}>Borrow requests</a>
-      </nav>
-      {showRequests ? <BorrowRequests client={client} studentId={studentId} />
-        : <ListingConversations client={client} studentId={studentId} />}
+      <ListingConversations client={client} studentId={studentId} />
     </>
   )
 }
 
+export function BorrowRequestsPage({ client, studentId }: { client: SupabaseClient; studentId: string }) {
+  return <>
+    <div className="student-page-heading">
+      <p className="student-eyebrow">Your activity</p>
+      <h1>Borrow requests</h1>
+      <p>Review and manage requests you’ve sent or received.</p>
+    </div>
+    <BorrowRequests client={client} studentId={studentId} />
+  </>
+}
+
 function BorrowRequests({ client, studentId }: { client: SupabaseClient; studentId: string }) {
   const [direction, setDirection] = useState<'received' | 'sent'>('received')
+  const [view, setView] = useState<StatusView>('all')
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<BorrowRequest[] | 'loading' | 'error'>('loading')
   const [names, setNames] = useState<Record<string, string>>({})
+  const [pictures, setPictures] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [open, setOpen] = useState<BorrowRequest | null>(null)
   const [currentTime, setCurrentTime] = useState(() => Date.now())
   const received = direction === 'received'
 
@@ -64,14 +117,20 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     async function load() {
       setResult('loading')
       const start = page * pageSize
-      const query = client.from('borrow_requests').select('id, borrower_id, created_at, status, due_at, returned_at, requested_start_at, requested_end_at, meetup_spot, borrower_note, item:items(name, owner_id)')
+      let query = client.from('borrow_requests').select('id, item_id, borrower_id, created_at, accepted_at, returned_at, due_at, requested_start_at, requested_end_at, meetup_spot, borrower_note, status, item:items(name, owner_id, description, category, image_path, is_available)')
         .order('created_at', { ascending: false }).order('id').range(start, start + pageSize)
+      if (view !== 'all') query = query.in('status', statusViews[view].statuses)
       try {
         const { data, error } = await (received ? query.neq('borrower_id', studentId) : query.eq('borrower_id', studentId))
           .overrideTypes<BorrowRequest[], { merge: false }>()
         if (!active) return
         setResult(error || !data ? 'error' : data)
         if (!data?.length) return
+        const paths = [...new Set(data.flatMap((request) => request.item?.image_path ? [request.item.image_path] : []))]
+        if (paths.length) void client.storage.from(pictureBucket).createSignedUrls(paths, 3600).then(({ data: signed }) => {
+          if (active && signed) setPictures(Object.fromEntries(signed.flatMap((entry) =>
+            entry.path && entry.signedUrl ? [[entry.path, entry.signedUrl]] : [])))
+        }, () => {})
         const ids = new Set(data.slice(0, pageSize).map((request) => received ? request.borrower_id : request.item?.owner_id))
         ids.delete(undefined)
         const results = await Promise.allSettled([...ids].map(async (id) => {
@@ -93,20 +152,27 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     }
     void load()
     return () => { active = false }
-  }, [client, studentId, received, revision, page])
+  }, [client, studentId, received, revision, page, view])
 
-  async function updateRequest(id: string, action: Action, dueAt?: string) {
+  async function updateRequest(request: BorrowRequest, action: Action, extra: ActionExtra = {}) {
     if (busy) return
     setBusy(true)
     setError('')
     setMessage('')
     try {
       const { error } = action === 'accept'
-        ? await client.rpc('accept_borrow_request', { p_request_id: id, p_due_at: dueAt })
-        : await client.rpc('update_borrow_request', { p_request_id: id, p_action: action })
+        ? await client.rpc('accept_borrow_request', { p_request_id: request.id, p_due_at: extra.dueAt ?? null })
+        : await client.rpc('update_borrow_request', { p_request_id: request.id, p_action: action })
       if (error) throw error
-      setMessage('Request updated.')
       window.dispatchEvent(new Event('borrow-requests-changed'))
+      const notice = noticeFor(request, action, extra)
+      if (!notice) { setMessage('Request updated.'); return }
+      const { error: noticeError } = await client.rpc('send_listing_message', {
+        p_item_id: request.item_id, p_borrower_id: request.borrower_id,
+        p_message_id: crypto.randomUUID(), p_body: notice,
+      })
+      setMessage(noticeError ? 'Request updated, but we couldn’t message the borrower. Let them know in Conversations.'
+        : 'Request updated. The borrower was notified in Conversations.')
     } catch {
       setError('Couldn’t update this request. Check its current status and try again.')
     } finally {
@@ -117,74 +183,73 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
 
   return (
     <div>
-      <div className="inbox-filters" aria-label="Request direction" role="group">
-        {(['received', 'sent'] as const).map((option) => (
-          <button type="button" key={option} aria-pressed={direction === option} disabled={busy} onClick={() => {
-            setDirection(option)
-            setPage(0)
-            setError('')
-            setMessage('')
-          }}>{option === 'received' ? 'Received' : 'Sent'}</button>
-        ))}
+      {open && <RequestDetails request={open} received={received} client={client}
+        name={names[received ? open.borrower_id : open.item?.owner_id ?? ''] ?? ''} busy={busy}
+        actions={actionsFor(open, received)} onAction={(action, extra) => { setOpen(null); void updateRequest(open, action, extra) }}
+        onClose={() => setOpen(null)} />}
+      <div className="request-toolbar">
+        <div className="inbox-filters" aria-label="Request direction" role="group">
+          {(['received', 'sent'] as const).map((option) => (
+            <button type="button" key={option} aria-pressed={direction === option} disabled={busy} onClick={() => {
+              setDirection(option)
+              setPage(0)
+              setError('')
+              setMessage('')
+            }}>{option === 'received' ? 'Received' : 'Sent'}</button>
+          ))}
+        </div>
+        <div className="listing-filters request-status-filters" role="group" aria-label="Request status">
+          {(Object.keys(statusViews) as StatusView[]).map((option) => (
+            <button type="button" key={option} className="student-secondary" aria-pressed={view === option} disabled={busy}
+              onClick={() => { setView(option); setPage(0) }}>{statusViews[option].label}</button>
+          ))}
+        </div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {message && <p className="student-feedback" role="status">{message}</p>}
-      {result === 'loading' && <p className="student-empty" role="status">Loading requests…</p>}
+      {result === 'loading' && <RowSkeleton label="Loading requests…" avatar={false} count={3} />}
       {result === 'error' && <div className="student-empty" role="alert">
         <p>Couldn’t load requests.</p>
         <button className="student-secondary" onClick={() => setRevision(revision + 1)}>Try again</button>
       </div>}
       {Array.isArray(result) && <>
-        {!result.length && <p className="student-empty">No {direction} requests yet.</p>}
+        {!result.length && <div className="student-empty">
+          <p>{emptyMessage(direction, view)}</p>
+          {direction === 'sent' && view === 'all' && <a className="student-primary" href="/browse">Browse items</a>}
+        </div>}
         <div className="request-list">
           {result.slice(0, pageSize).map((request) => {
             const otherStudent = received ? request.borrower_id : request.item?.owner_id
             const name = otherStudent && names[otherStudent]
-            const actions: Action[] = request.status === 'pending'
-              ? received ? ['accept', 'decline'] : ['cancel']
-              : received && request.status === 'accepted' ? ['return'] : []
-            const overdue = request.due_at && (request.returned_at
-              ? new Date(request.returned_at) > new Date(request.due_at)
-              : request.status === 'accepted' && new Date(request.due_at).getTime() < currentTime)
+            const actions = actionsFor(request, received)
+            const overdue = request.status === 'accepted' && request.due_at && new Date(request.due_at).getTime() < currentTime
             return (
-              <article className="student-panel request-row" key={request.id}>
-                <div>
-                  <h2>{request.item?.name ?? 'Borrow request'}</h2>
-                  {name && <p className="student-muted request-person">{received ? 'From' : 'To'} {name}</p>}
-                  <time dateTime={request.created_at}>{new Date(request.created_at).toLocaleDateString()}</time>
-                  {request.requested_start_at && request.requested_end_at && <p className="request-deadline">
-                    Requested: {new Date(request.requested_start_at).toLocaleDateString()} – {new Date(request.requested_end_at).toLocaleDateString()}</p>}
-                  {request.meetup_spot && <p className="request-deadline">Meetup: {request.meetup_spot}</p>}
-                  {request.borrower_note && <p className="request-note">Note: {request.borrower_note}</p>}
-                  {request.due_at && <p className="request-deadline">Return by <time dateTime={request.due_at}>
-                    {new Date(request.due_at).toLocaleString()}</time>{overdue && <strong> · Overdue</strong>}</p>}
-                </div>
-                <span className="student-pill" data-status={request.status}>{request.status}</span>
-                {actions.length > 0 && <div className="student-actions">
-                  {actions.map((action) => action === 'accept' ? <form className="request-approval" key={action}
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      if (request.requested_end_at) {
-                        void updateRequest(request.id, action, request.requested_end_at)
-                        return
-                      }
-                      const value = new FormData(event.currentTarget).get('due_at')
-                      if (typeof value !== 'string' || !value) return
-                      const deadline = new Date(value)
-                      if (deadline.getTime() <= Date.now() || deadline.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
-                        setError('Choose a return deadline within the next 90 days.')
-                        return
-                      }
-                      void updateRequest(request.id, action, deadline.toISOString())
-                    }}>
-                    {request.requested_end_at ? <span className="student-muted">Approve proposed return date</span> : <>
-                      <label htmlFor={`due-${request.id}`}>Return deadline</label>
-                      <input id={`due-${request.id}`} name="due_at" type="datetime-local" required disabled={busy} />
-                    </>}
-                    <button type="submit" className="student-primary" disabled={busy}>{actionLabels[action]}</button>
-                  </form> : <button key={action} type="button"
-                    className={action === 'return' ? 'student-primary' : 'student-secondary'}
-                    disabled={busy} onClick={() => void updateRequest(request.id, action)}>{actionLabels[action]}</button>)}
+              <article className={`student-panel request-row${request.status === 'pending' && received ? ' needs-action' : ''}`} key={request.id}>
+                <span className="request-thumb" aria-hidden="true">
+                  <ListingPicture key={request.item?.image_path ?? 'none'}
+                    url={request.item?.image_path ? pictures[request.item.image_path] : undefined} name="" />
+                </span>
+                <button type="button" className="request-open" aria-haspopup="dialog" onClick={() => setOpen(request)}>
+                  <span className="request-title">
+                    <h2>{request.item?.name ?? 'Borrow request'}</h2>
+                    <span className="student-pill" data-status={overdue ? 'declined' : request.status}>
+                      {overdue ? 'Overdue' : statusLabels[request.status]}</span>
+                  </span>
+                  <span className="request-person">
+                    {name ? `${received ? 'From' : 'To'} ${name} · ` : ''}Requested {shortDate(request.created_at)}
+                  </span>
+                  {request.status === 'accepted' && request.due_at
+                    ? <span className={overdue ? 'request-deadline overdue' : 'request-deadline'}>Return by {dueDate(request.due_at)}</span>
+                    : request.status === 'returned' && request.returned_at
+                      ? <span className="request-deadline">Returned {shortDate(request.returned_at)}</span>
+                      : request.requested_start_at && request.requested_end_at &&
+                        <span className="request-deadline">{borrowPeriod(request.requested_start_at, request.requested_end_at)}</span>}
+                  {request.meetup_spot && request.status !== 'returned' &&
+                    <span className="request-deadline request-meetup">Meetup: {request.meetup_spot}</span>}
+                </button>
+                {actions.length > 0 && <div className="student-actions request-row-actions">
+                  <RequestActions request={request} actions={actions} busy={busy} onReview={() => setOpen(request)}
+                    onAction={(action, extra) => void updateRequest(request, action, extra)} />
                 </div>}
               </article>
             )
@@ -198,4 +263,197 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       </>}
     </div>
   )
+}
+
+function actionsFor(request: BorrowRequest, received: boolean): Action[] {
+  if (request.status === 'pending') return received ? ['accept', 'decline'] : ['cancel']
+  return received && request.status === 'accepted' ? ['return'] : []
+}
+
+type ActionExtra = { dueAt?: string; note?: string }
+
+function noticeFor(request: BorrowRequest, action: Action, extra: ActionExtra) {
+  const item = request.item?.name ?? 'this item'
+  if (action === 'decline') {
+    const note = extra.note?.trim()
+    return `Your borrow request for ${item} was declined.${note ? `\n\nNote from the owner: ${note}` : ''}`.slice(0, 1000)
+  }
+  if (action === 'accept') {
+    const due = extra.dueAt ?? request.requested_end_at
+    return `Your borrow request for ${item} was accepted.${due
+      ? ` Please return it by ${new Date(due).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.` : ''}${
+      request.meetup_spot ? ` Meetup: ${request.meetup_spot}.` : ''}`
+  }
+  return null
+}
+
+function RequestActions({ request, actions, busy, onAction, onReview }: {
+  request: BorrowRequest; actions: Action[]; busy: boolean; onAction: (action: Action, extra?: ActionExtra) => void
+  /** In the list, approving first opens the full request so the owner reviews it. */
+  onReview?: () => void
+}) {
+  return <>{actions.map((action) => action === 'accept' && onReview
+    ? <button key={action} type="button" className="student-primary" disabled={busy} aria-haspopup="dialog"
+      onClick={onReview}>Review request</button>
+    : action === 'accept'
+    ? <AcceptRequestForm key={action} request={request} busy={busy} onAccept={(dueAt) => onAction('accept', { dueAt })} />
+    : action === 'decline'
+      ? <DeclineRequestForm key={action} busy={busy} onDecline={(note) => onAction('decline', { note })} />
+      : <button key={action} type="button" disabled={busy}
+        className={action === 'return' ? 'student-primary' : 'student-secondary'}
+        onClick={() => onAction(action)}>{actionLabels[action]}</button>)}</>
+}
+
+function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (note: string) => void }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <button type="button" className="student-secondary is-danger" disabled={busy}
+    aria-expanded={false} onClick={() => setOpen(true)}>{actionLabels.decline}</button>
+  return <form className="request-decline" onSubmit={(event) => {
+    event.preventDefault()
+    onDecline(String(new FormData(event.currentTarget).get('note') ?? ''))
+  }}>
+    <label><span>Note to the borrower <span className="student-muted">(optional)</span></span>
+      <textarea name="note" rows={2} maxLength={500} autoFocus disabled={busy}
+        placeholder="e.g. Sorry, I need it that week. Try again next month!" /></label>
+    <div className="student-actions">
+      <button type="submit" className="student-danger" disabled={busy}>Decline request</button>
+      <button type="button" className="student-secondary" disabled={busy} onClick={() => setOpen(false)}>Keep it</button>
+    </div>
+  </form>
+}
+
+const statusNotes: Record<'received' | 'sent', Record<BorrowRequest['status'], string>> = {
+  received: {
+    pending: 'Check the details below, then approve with a return deadline or decline.',
+    accepted: 'On loan. Mark it returned once you get the item back.',
+    declined: 'You declined this request.', cancelled: 'The borrower cancelled this request.',
+    returned: 'The item has been returned.',
+  },
+  sent: {
+    pending: 'Waiting for the owner to respond.', accepted: 'Approved. Message the owner to arrange pickup.',
+    declined: 'The owner declined this request.', cancelled: 'You cancelled this request.',
+    returned: 'You returned this item. Thanks!',
+  },
+}
+
+function RequestDetails({ request, received, client, name, busy, actions, onAction, onClose }: {
+  request: BorrowRequest; received: boolean; client: SupabaseClient; name: string
+  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void; onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { openChat } = useNotifications()
+  const [imageUrl, setImageUrl] = useState<string>()
+  const item = request.item
+  const person = name || 'CIT student'
+  const date = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
+  const period = request.requested_start_at && request.requested_end_at
+    ? borrowPeriod(request.requested_start_at, request.requested_end_at) : null
+
+  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    const path = item?.image_path
+    if (!path) return
+    let active = true
+    client.storage.from(pictureBucket).createSignedUrl(path, 3600)
+      .then(({ data }) => { if (active && data) setImageUrl(data.signedUrl) }, () => {})
+    return () => { active = false }
+  }, [client, item?.image_path])
+
+  return (
+    <dialog ref={dialog} className="listing-dialog" aria-labelledby="request-detail-title" onClose={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+      <div className="listing-dialog-inner">
+        <button className="listing-dialog-close" type="button" aria-label="Close request details"
+          onClick={() => dialog.current?.close()}>×</button>
+        <ListingPicture key={imageUrl} url={imageUrl} name={item?.name ?? 'Item'} />
+        <div className="listing-detail">
+          <div className="listing-tags">
+            {item && <span className="student-pill">{item.category}</span>}
+            <span className="student-pill" data-status={request.status}>{request.status}</span>
+          </div>
+          <h2 id="request-detail-title">{item?.name ?? 'Borrow request'}</h2>
+          <p className="listing-detail-description">{item?.description || 'No description provided.'}</p>
+          <p className="student-muted">{statusNotes[received ? 'received' : 'sent'][request.status]}</p>
+          <section className="borrow-review request-review" aria-labelledby="request-review-title">
+            <h3 id="request-review-title">{received && request.status === 'pending' ? 'Review this request' : 'Request details'}</h3>
+            <div className="listing-detail-owner">
+              <Avatar client={client} userId={received ? request.borrower_id : item?.owner_id} name={person} />
+              <div><strong>{person}</strong><p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p></div>
+            </div>
+            <dl>
+              {period && <div><dt>{request.status === 'pending' ? 'Wants it' : 'Borrowing'}</dt><dd>{period}</dd></div>}
+              {request.meetup_spot && <div><dt>Meetup</dt><dd>{request.meetup_spot}</dd></div>}
+              {request.borrower_note && <div><dt>{received ? 'Their note' : 'Your note'}</dt><dd>{request.borrower_note}</dd></div>}
+              <div><dt>Requested</dt><dd>{date(request.created_at)}</dd></div>
+              {request.accepted_at && <div><dt>Approved</dt><dd>{date(request.accepted_at)}</dd></div>}
+              {request.due_at && <div><dt>Return deadline</dt><dd>{date(request.due_at)}</dd></div>}
+              {request.returned_at && <div><dt>Returned</dt><dd>{date(request.returned_at)}</dd></div>}
+            </dl>
+          </section>
+          <div className="student-actions listing-detail-actions">
+            <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
+            {item && <button type="button" className="student-secondary" onClick={() => {
+              openChat({
+                id: `${request.item_id}:${request.borrower_id}`, item_id: request.item_id, borrower_id: request.borrower_id,
+                item: { name: item.name, owner_id: item.owner_id, category: item.category, description: item.description, is_available: item.is_available },
+                other_name: name || null, last_message: null, activity_at: request.created_at, total_count: 0,
+              })
+              dialog.current?.close()
+            }}>Message {person.split(/\s+/)[0]}</button>}
+          </div>
+          <div className="listing-detail-report">
+            <ReportButton client={client} itemId={received ? undefined : request.item_id}
+              userId={received ? request.borrower_id : item?.owner_id} subject={person} />
+          </div>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+function localDateTimeInput(date: Date) {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 16)
+}
+
+/** The borrower's proposed return date, or one week from now at 5 PM when they didn't propose one. */
+function suggestedDeadline(request: BorrowRequest) {
+  const proposed = request.requested_end_at ? new Date(request.requested_end_at) : null
+  if (proposed && proposed.getTime() > Date.now()) return proposed
+  const fallback = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  fallback.setHours(17, 0, 0, 0)
+  return fallback
+}
+
+function AcceptRequestForm({ request, busy, onAccept }: {
+  request: BorrowRequest; busy: boolean; onAccept: (dueAt: string) => void
+}) {
+  const [error, setError] = useState('')
+  const [limits] = useState(() => ({
+    suggested: localDateTimeInput(suggestedDeadline(request)),
+    min: localDateTimeInput(new Date()),
+    max: localDateTimeInput(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)),
+  }))
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = String(new FormData(event.currentTarget).get('due_at') ?? '')
+    const deadline = new Date(value)
+    setError('')
+    if (!value || !Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now() ||
+      deadline.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
+      setError('Choose a return deadline within the next 90 days.')
+      return
+    }
+    onAccept(deadline.toISOString())
+  }
+
+  return <form className="request-approval" onSubmit={submit}>
+    <label><span>Return deadline <span className="student-muted">{request.requested_end_at
+      ? '(the borrower’s proposed date)' : '(suggested: one week)'}</span></span>
+      <input name="due_at" type="datetime-local" required disabled={busy} defaultValue={limits.suggested}
+        min={limits.min} max={limits.max} /></label>
+    <button type="submit" className="student-primary" disabled={busy}>Approve request</button>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </form>
 }

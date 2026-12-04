@@ -10,7 +10,7 @@ const copy = {
   login: { title: 'Welcome back.', intro: 'Log in with your CIT institutional email.', submit: 'Log in' },
   signup: { title: 'Create your account.', intro: 'Use your institutional email to get started.', submit: 'Create account' },
   forgot: { title: 'Reset your password.', intro: 'We’ll send a reset link to your CIT email.', submit: 'Send reset link' },
-  reset: { title: 'Choose a new password.', intro: 'Enter a new password for your BorrowBuddy account.', submit: 'Update password' },
+  reset: { title: 'Choose a new password.', intro: 'Enter a new password for your Barrow Buddy account.', submit: 'Update password' },
 }
 
 export function AuthForm({ mode, invalidLink = false }: { mode: Mode; invalidLink?: boolean }) {
@@ -32,7 +32,7 @@ export function AuthForm({ mode, invalidLink = false }: { mode: Mode; invalidLin
     const profile = signup ? readProfile(Object.fromEntries(data)) : null
 
     if (!supabase) {
-      setError('BorrowBuddy is missing its Supabase connection. Check the local app settings.')
+      setError('Barrow Buddy is missing its Supabase connection. Check the local app settings.')
       return
     }
     if (!reset && !isCitEmail(email)) {
@@ -77,7 +77,7 @@ export function AuthForm({ mode, invalidLink = false }: { mode: Mode; invalidLin
         if (error) setError(authErrorMessage(error, 'We couldn’t log you in. Try again.'))
       }
     } catch {
-      setError('We couldn’t reach BorrowBuddy. Check your connection and try again.')
+      setError('We couldn’t reach Barrow Buddy. Check your connection and try again.')
     } finally {
       setBusy(false)
     }
@@ -91,10 +91,10 @@ export function AuthForm({ mode, invalidLink = false }: { mode: Mode; invalidLin
           <p className="intro">
             {reset ? 'Your new password is ready to use.' : forgot
               ? 'If your CIT email has an account, you’ll receive a link to reset your password.'
-              : 'Follow the confirmation link to finish creating your BorrowBuddy account.'}
+              : 'Follow the confirmation link to finish creating your Barrow Buddy account.'}
           </p>
         </div>
-        <a className="primary-button" href="/login">{reset ? 'Continue to BorrowBuddy' : 'Back to log in'}</a>
+        <a className="primary-button" href="/login">{reset ? 'Continue to Barrow Buddy' : 'Back to log in'}</a>
       </AuthLayout>
     )
   }
@@ -116,7 +116,7 @@ export function AuthForm({ mode, invalidLink = false }: { mode: Mode; invalidLin
         <SubmitButton busy={busy}>{busy ? 'Please wait…' : view.submit}</SubmitButton>
       </form>
       {signup ? <p className="switch-link">Already have an account? <a href="/login">Log in</a></p>
-        : mode === 'login' ? <p className="switch-link">New to BorrowBuddy? <a href="/signup">Create an account</a></p>
+        : mode === 'login' ? <p className="switch-link">New to Barrow Buddy? <a href="/signup">Create an account</a></p>
         : <p className="switch-link"><a href="/login">Back to log in</a></p>}
     </AuthLayout>
   )

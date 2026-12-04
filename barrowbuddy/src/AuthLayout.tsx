@@ -28,12 +28,8 @@ const scenes = {
 function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4-4-4 4 4 4" />
-        </svg>
-      </span>
-      <span>BorrowBuddy</span>
+      <img className="brand-mark" src="/favicon.svg" width="36" height="36" alt="" />
+      <span>Barrow Buddy</span>
     </div>
   )
 }
