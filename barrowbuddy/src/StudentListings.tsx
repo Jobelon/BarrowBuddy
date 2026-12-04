@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent, MouseEvent, ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
-import { MessageThread } from './ListingMessages'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -14,6 +13,11 @@ const pageSize = 12
 const categories = ['Electronics', 'Books & Notes', 'School Supplies', 'Tools & Equipment', 'Sports & Recreation', 'Other']
 export const pictureBucket = 'listing-pictures'
 const pictureTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+function localDateInput(date: Date) {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 10)
+}
 
 function useListings(client: SupabaseClient, search: string, category: string, page: number, limit: number, retry: number, ownerId?: string) {
   const [result, setResult] = useState<ListingResult>('loading')
@@ -78,7 +82,8 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [owner, setOwner] = useState('')
-  const [chat, setChat] = useState(false)
+  const [startingConversation, setStartingConversation] = useState(false)
+  const [conversationError, setConversationError] = useState('')
   const isOwner = item.owner_id === studentId
 
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -91,6 +96,25 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
     void loadOwner().catch(() => {})
     return () => { active = false }
   }, [client, item.owner_id])
+
+  async function startConversation(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault()
+    if (startingConversation) return
+    setStartingConversation(true)
+    setConversationError('')
+    try {
+      const { error } = await client.from('listing_threads').upsert(
+        { item_id: item.id, borrower_id: studentId },
+        { onConflict: 'item_id,borrower_id', ignoreDuplicates: true },
+      )
+      if (error) throw error
+      window.history.pushState(null, '', `/messages?item_id=${encodeURIComponent(item.id)}`)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    } catch {
+      setConversationError('Couldn’t open this conversation. Try again.')
+      setStartingConversation(false)
+    }
+  }
 
   return (
     <dialog ref={dialog} className="listing-dialog" aria-labelledby="listing-detail-title" onClose={onClose}
@@ -113,12 +137,14 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
             <span className="student-initial" aria-hidden="true">{owner.charAt(0).toUpperCase() || 'C'}</span>
             <div><strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong><p className="student-muted">Verified CIT student</p></div>
           </div>
-          {!isOwner && <div className="student-actions listing-detail-actions">
+          {!isOwner && <div className="listing-detail-request">
             {request}
-            <button className="student-secondary" type="button" aria-expanded={chat}
-              onClick={() => setChat(!chat)}>{chat ? 'Hide conversation' : 'Send a message'}</button>
+            <a className="student-secondary" href={`/messages?item_id=${encodeURIComponent(item.id)}`}
+              aria-disabled={startingConversation} onClick={(event) => void startConversation(event)}>
+              {startingConversation ? 'Opening conversation…' : 'Message the owner'}
+            </a>
+            {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
           </div>}
-          {chat && <MessageThread client={client} studentId={studentId} itemId={item.id} borrowerId={studentId} />}
         </div>
       </div>
     </dialog>
@@ -133,6 +159,13 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
   const [busy, setBusy] = useState<string | null>(null)
   const [requested, setRequested] = useState<string[]>([])
   const [failed, setFailed] = useState<string | null>(null)
+  const [dateLimits] = useState(() => {
+    const now = Date.now()
+    return {
+      start: localDateInput(new Date(now)),
+      end: localDateInput(new Date(now + 89 * 24 * 60 * 60 * 1000)),
+    }
+  })
 
   const requestableIds = typeof result === 'object'
     ? result.items.filter((listing) => listing.owner_id !== studentId).map((listing) => listing.id)
@@ -154,12 +187,30 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
     return () => { active = false }
   }, [client, studentId, requestableKey])
 
-  async function requestItem(item: Listing) {
+  async function requestItem(event: FormEvent<HTMLFormElement>, item: Listing) {
+    event.preventDefault()
     if (busy) return
+    const values = new FormData(event.currentTarget)
+    const start = String(values.get('start_date') ?? '')
+    const end = String(values.get('end_date') ?? '')
+    const meetup = String(values.get('meetup_spot') ?? '').trim()
+    const note = String(values.get('note') ?? '').trim()
+    const startAt = new Date(`${start}T00:00:00`)
+    const endAt = new Date(`${end}T23:59:59.999`)
+    const startLimit = localDateInput(new Date())
+    if (!start || !end || start < startLimit || !meetup || !Number.isFinite(startAt.getTime()) ||
+      !Number.isFinite(endAt.getTime()) || endAt <= startAt || endAt <= new Date() ||
+      endAt.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
+      setFailed(item.id)
+      return
+    }
     setBusy(item.id)
     setFailed(null)
     try {
-      const { error } = await client.rpc('request_item', { p_item_id: item.id })
+      const { error } = await client.rpc('request_item_with_details', {
+        p_item_id: item.id, p_start_at: startAt.toISOString(), p_end_at: endAt.toISOString(),
+        p_meetup_spot: meetup, p_note: note,
+      })
       if (error) throw error
       setRequested((ids) => ids.includes(item.id) ? ids : [...ids, item.id])
     } catch {
@@ -172,13 +223,25 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
   function requestAction(item: Listing, primary = false) {
     if (item.owner_id === studentId) return <small className="listing-owner">Your listing</small>
     if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox">Request sent · View requests</a>
-    return <>
-      <button className={primary ? 'student-primary' : 'student-secondary'} disabled={busy !== null}
-        type="button" onClick={() => void requestItem(item)}>
-        {busy === item.id ? 'Sending…' : 'Request to borrow'}
+    if (!primary) return <button className="student-secondary" type="button"
+      onClick={() => setSelected(item.id)}>Plan a borrow request</button>
+    return <form className="borrow-plan" onSubmit={(event) => void requestItem(event, item)}>
+      <h3>Plan your borrow</h3>
+      <div className="borrow-plan-dates">
+        <label>Start date<input name="start_date" type="date" min={dateLimits.start} required disabled={busy !== null} /></label>
+        <label>Return date<input name="end_date" type="date" min={dateLimits.start}
+          max={dateLimits.end} required disabled={busy !== null} /></label>
+      </div>
+      <label>Campus meetup spot<input name="meetup_spot" type="text" maxLength={120} required
+        placeholder="Where would you like to meet?" disabled={busy !== null} /></label>
+      <label>Note to the owner <span className="student-muted">(optional)</span>
+        <textarea name="note" rows={3} maxLength={1000} placeholder="Share a detail about the request."
+          disabled={busy !== null} /></label>
+      <button className="student-primary" type="submit" disabled={busy !== null}>
+        {busy === item.id ? 'Sending…' : 'Send borrow request'}
       </button>
-      {failed === item.id && <p className="form-error" role="alert">Couldn’t request this item. It may no longer be available.</p>}
-    </>
+      {failed === item.id && <p className="form-error" role="alert">Choose valid dates within the next 90 days, then try again. The item may also be unavailable.</p>}
+    </form>
   }
 
   if (result === 'loading') return <p className="student-empty" role="status">Loading listings…</p>

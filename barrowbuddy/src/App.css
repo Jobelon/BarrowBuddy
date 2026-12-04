@@ -19,9 +19,8 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  background: var(--btn);
-  color: var(--gold);
+  border-radius: 11px;
+  object-fit: cover;
 }
 
 .brand-mark svg { width: 22px; height: 22px; }
@@ -41,7 +40,7 @@
   padding: clamp(24px, 3.4vw, 44px);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow: var(--shadow-card);
 }
 
@@ -49,7 +48,7 @@
   font-size: clamp(1.85rem, 3.1vw, 2.65rem);
   font-weight: 800;
   line-height: 1.1;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
@@ -72,7 +71,7 @@
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 9px;
   background: var(--surface);
   color: var(--ink);
 }
@@ -105,7 +104,7 @@
   width: 100%;
   padding: 10px 42px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--btn);
   color: var(--on-btn);
   text-decoration: none;
@@ -166,16 +165,6 @@
   isolation: isolate;
 }
 
-.scene-panel::before {
-  content: '';
-  position: absolute;
-  inset: -20px -16px 0;
-  z-index: -1;
-  pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 51px, var(--grid-line) 51px 52px);
-  mask-image: linear-gradient(transparent, black 16% 65%, transparent 91%);
-}
-
 .scene-kicker {
   display: flex;
   align-items: center;
@@ -201,7 +190,7 @@
   font-size: clamp(2.65rem, 5.25vw, 4.8rem);
   font-weight: 850;
   line-height: 1.04;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.035em;
 }
 
 .scene-title span {
@@ -209,7 +198,7 @@
   margin-top: 5px;
   padding: 0 0.15em 0.08em;
   border-radius: 5px;
-  background: #ffe694;
+  background: var(--gold);
   color: var(--wine-deep);
 }
 
@@ -227,8 +216,7 @@
   margin-top: 24px;
   min-height: 130px;
   border-radius: 18px;
-  background: radial-gradient(circle, #ad788b55 1px, transparent 1.4px) 0 0 / 20px 20px,
-    linear-gradient(125deg, #641638, #391124);
+  background: var(--wine-deep);
 }
 
 .scene-art img { display: block; width: min(90%, 520px); height: auto; }
@@ -246,7 +234,6 @@
   .field-pair { grid-template-columns: minmax(0, 1fr); }
 
   .scene-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 37%); align-items: center; gap: 8px; }
-  .scene-panel::before { inset: 0; }
   .scene-kicker { font-size: 0.61rem; }
   .scene-title { margin-top: 8px; font-size: clamp(1.25rem, 5.5vw, 1.8rem); }
   .scene-description { display: none; }

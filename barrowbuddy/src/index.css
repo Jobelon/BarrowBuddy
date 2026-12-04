@@ -8,85 +8,90 @@
   -webkit-font-smoothing: antialiased;
 
   /* Primary */
-  --wine: #641638;       
-  --wine-deep: #641638;  
-  --gold: #f7c858;
-  --on-gold: #2f1421; 
+  --wine: #572843;
+  --wine-deep: #351b2d;
+  --gold: #e8ba62;
+  --gold-soft: #f5e7c7;
+  --on-gold: #28232a;
+  --hero-copy: #f5eaf0;
 
   /* Text */
-  --ink: #2f1421;
-  --muted: #664e55;
+  --ink: #28232a;
+  --muted: #655d64;
 
   /* Surfaces */
-  --bg: #fff;
-  --page: #faf8fa;
+  --bg: #f7f6f3;
+  --page: #f5f4f0;
   --surface: #fff;
-  --tint: #f8f1f5;
-  --chat-bg: #f2f3f3;
-  --input-bg: #f6f7f7;
-  --cream: #fffaf0;
+  --tint: #f3edf1;
+  --chat-bg: #f2f1f3;
+  --input-bg: #fbfaf8;
+  --cream: #fff8e9;
 
   /* Lines */
-  --line: #d8c7ba;
-  --border: #e9e0e5;
-  --border-strong: #d9c6d1;
-  --grid-line: #eadde5;
+  --line: #ded6cd;
+  --border: #e6e0da;
+  --border-strong: #cec2b9;
+  --grid-line: #e7dfd7;
 
   /* Buttons */
-  --btn: #641638;
-  --btn-hover: #4e102a;
-  --on-btn: #fffaf0;
+  --btn: #542540;
+  --btn-hover: #3f1b31;
+  --on-btn: #fffaf5;
 
   /* Status */
   --danger-bg: #fce7e8;
   --danger-border: #dca6ac;
   --danger-text: #81183a;
-  --success-bg: #e8f4ea;
-  --success-text: #275938;
-  --warn-bg: #fff2ca;
-  --warn-text: #614300;
-  --note-bg: #fff4db;
-  --note-border: #f0dfb7;
-  --status-bg: #f6e6c2;
-  --status-text: #641638;
+  --success-bg: #e7f2ea;
+  --success-text: #24563a;
+  --warn-bg: #fbf1d6;
+  --warn-text: #604b10;
+  --note-bg: #fff7e5;
+  --note-border: #ebd9ae;
+  --status-bg: #f5e8ca;
+  --status-text: #542540;
 
-  --shadow-card: 0 12px 32px #3215250b;
+  --shadow-card: 0 14px 34px #30233a0d;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --wine: #f0a6c2;
-  --ink: #f6e9ef;
-  --muted: #c9b0bc;
+  --wine: #e7a9c1;
+  --gold: #e5b95f;
+  --gold-soft: #4d3d25;
+  --hero-copy: #f7edf2;
+  --ink: #f3edf0;
+  --muted: #c5b8be;
 
-  --bg: #150a10;
-  --page: #150a10;
-  --surface: #211019;
-  --tint: #2e1822;
-  --chat-bg: #1a0d14;
-  --input-bg: #1a0d14;
+  --bg: #191519;
+  --page: #1c191c;
+  --surface: #252026;
+  --tint: #342a33;
+  --chat-bg: #201c21;
+  --input-bg: #211e22;
 
-  --line: #4a3040;
-  --border: #3d2532;
-  --border-strong: #573a4b;
-  --grid-line: #2a1721;
+  --line: #51464f;
+  --border: #403740;
+  --border-strong: #5b4d58;
+  --grid-line: #332c32;
 
-  --btn: #8f2455;
-  --btn-hover: #a92c68;
+  --btn: #8b4a68;
+  --btn-hover: #a65c7a;
   --on-btn: #fff;
 
-  --danger-bg: #3b1620;
-  --danger-border: #7a3342;
-  --danger-text: #ffb3c4;
-  --success-bg: #16301f;
-  --success-text: #9fdcb0;
-  --warn-bg: #3a2c10;
-  --warn-text: #f5d57a;
-  --note-bg: #2e2412;
-  --note-border: #4d3c1c;
-  --status-bg: #3a2c10;
-  --status-text: #f7d98a;
+  --danger-bg: #3d2028;
+  --danger-border: #78404c;
+  --danger-text: #ffbac6;
+  --success-bg: #1f3327;
+  --success-text: #a9d8b7;
+  --warn-bg: #3b321e;
+  --warn-text: #f3d68b;
+  --note-bg: #332b1d;
+  --note-border: #51452e;
+  --status-bg: #3a3020;
+  --status-text: #f0cf7f;
 
   --shadow-card: 0 12px 32px #00000066;
 }
@@ -100,17 +105,11 @@ button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
 
 .dark-toggle {
-  position: fixed; bottom: 16px; right: 16px; z-index: 1000;
   width: 44px; height: 44px; border-radius: 50%;
-  border: 1px solid var(--line); background: var(--surface);
+  border: 1px solid var(--border-strong); background: var(--surface);
   color: var(--wine);
   display: grid; place-items: center;
   padding: 0;
 }
 
 .dark-toggle:hover { background: var(--tint); }
-
-/* on phones the bottom nav bar sits where the toggle would be. */
-@media (max-width: 760px) {
-  .dark-toggle { bottom: calc(80px + env(safe-area-inset-bottom)); }
-}

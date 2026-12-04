@@ -7,6 +7,7 @@ export type Notifications = {
   total: number
   tick: number
   chats: Chat[]
+  openChat: (thread: Thread) => void
   watch: (itemId: string, borrowerId: string) => () => void
   markRead: (itemId: string, borrowerId: string) => void
   toggleChat: (key: string) => void
@@ -15,7 +16,8 @@ export type Notifications = {
 
 const noop = () => {}
 const fallback: Notifications = {
-  unread: {}, total: 0, tick: 0, chats: [], watch: () => noop, markRead: noop, toggleChat: noop, closeChat: noop,
+  unread: {}, total: 0, tick: 0, chats: [], openChat: noop, watch: () => noop,
+  markRead: noop, toggleChat: noop, closeChat: noop,
 }
 export const NotificationsContext = createContext<Notifications>(fallback)
 export const threadKey = (itemId: string, borrowerId: string) => `${itemId}:${borrowerId}`

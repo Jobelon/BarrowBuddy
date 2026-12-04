@@ -5,7 +5,7 @@ import type { Thread } from './ListingMessages'
 import { NotificationsContext, threadKey, useNotifications } from './notificationContext'
 import type { Chat } from './notificationContext'
 
-const baseTitle = 'BorrowBuddy | Campus Exchange'
+const baseTitle = 'Barrow Buddy | Campus Exchange'
 const maxChats = 3
 const noop = () => {}
 
@@ -79,12 +79,20 @@ export function NotificationsProvider({ client, studentId, children }: {
     void client.rpc('mark_listing_thread_read', { p_item_id: itemId, p_borrower_id: borrowerId }).then(noop, noop)
   }, [client])
 
+  const openChat = useCallback((thread: Thread) => {
+    const key = threadKey(thread.item_id, thread.borrower_id)
+    setChats((current) => [
+      ...current.filter((chat) => chat.key !== key),
+      { key, thread, minimized: false },
+    ].slice(-maxChats))
+  }, [])
+
   const toggleChat = useCallback((key: string) => setChats((current) =>
     current.map((chat) => chat.key === key ? { ...chat, minimized: !chat.minimized } : chat)), [])
   const closeChat = useCallback((key: string) => setChats((current) => current.filter((chat) => chat.key !== key)), [])
 
-  const value = useMemo(() => ({ unread, total, tick, chats, watch, markRead, toggleChat, closeChat }),
-    [unread, total, tick, chats, watch, markRead, toggleChat, closeChat])
+  const value = useMemo(() => ({ unread, total, tick, chats, openChat, watch, markRead, toggleChat, closeChat }),
+    [unread, total, tick, chats, openChat, watch, markRead, toggleChat, closeChat])
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>
 }
 

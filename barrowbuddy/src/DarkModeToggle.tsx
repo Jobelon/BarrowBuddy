@@ -52,7 +52,7 @@ export function DarkModeToggle() {
       type="button"
       className="dark-toggle"
       onClick={toggle}
-      aria-label="Dark mode"
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={dark}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
     >

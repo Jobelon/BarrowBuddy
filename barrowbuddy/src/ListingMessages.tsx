@@ -153,7 +153,8 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [today] = useState(() => new Date().toDateString())
-  const { unread, tick } = useNotifications()
+  const [deepLinkItemId, setDeepLinkItemId] = useState(() => new URLSearchParams(window.location.search).get('item_id'))
+  const { unread, tick, openChat } = useNotifications()
 
   useEffect(() => {
     let active = true
@@ -173,6 +174,48 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
     return () => { active = false }
   }, [client, page, revision, tick])
 
+  useEffect(() => {
+    if (!deepLinkItemId) return
+    let active = true
+    async function openLinkedConversation() {
+      try {
+        const { data, error } = await client.from('listing_threads')
+          .select('id, item_id, borrower_id, created_at, item:items(name, owner_id, category, description, is_available)')
+          .eq('item_id', deepLinkItemId).eq('borrower_id', studentId)
+          .maybeSingle()
+          .overrideTypes<{
+            id: string; item_id: string; borrower_id: string; created_at: string
+            item: Thread['item']
+          } | null, { merge: false }>()
+        if (!active) return
+        if (error || !data || !data.item) {
+          setResult('error')
+          return
+        }
+        const { data: otherName } = await client.rpc('get_profile_name', { p_profile_id: data.item.owner_id })
+        if (!active) return
+        setSelected({
+          id: data.id,
+          item_id: data.item_id,
+          borrower_id: data.borrower_id,
+          item: data.item,
+          other_name: typeof otherName === 'string' ? otherName : null,
+          last_message: null,
+          activity_at: data.created_at,
+          total_count: 0,
+        })
+        setDeepLinkItemId(null)
+        const url = new URL(window.location.href)
+        url.searchParams.delete('item_id')
+        window.history.replaceState(window.history.state, '', url)
+      } catch {
+        if (active) setResult('error')
+      }
+    }
+    void openLinkedConversation()
+    return () => { active = false }
+  }, [client, deepLinkItemId, studentId])
+
   if (selected) {
     const name = selected.other_name ?? 'CIT student'
     const item = selected.item
@@ -185,6 +228,13 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
         }}>←</button>
         <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
         <div><h2>{name}</h2><p className="student-muted">Verified CIT student</p></div>
+        <button type="button" className="listing-popout student-secondary"
+          aria-label={`Open floating chat with ${name}`} title="Open floating chat"
+          onClick={() => {
+            openChat(selected)
+            setSelected(null)
+            setShowItem(false)
+          }}>Pop out chat</button>
       </header>
       {item && <div className="listing-conversation-item">
         <div><h3>{item.name}</h3><p>{item.category} · {item.is_available ? 'Available to borrow' : 'Currently unavailable'}</p></div>
@@ -226,6 +276,13 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
                   : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
                 {count > 0 && <span className="unread-badge" aria-label={`${count} unread`}>{count}</span>}
               </button>
+              <button type="button" className="conversation-popout"
+                aria-label={`Open floating chat with ${name} about ${thread.item?.name ?? 'this listing'}`}
+                title="Open floating chat" onClick={() => {
+                  setShowItem(false)
+                  if (window.matchMedia('(max-width: 760px)').matches) setSelected(thread)
+                  else openChat(thread)
+                }}>Open chat</button>
             </li>
           })}
         </ul>

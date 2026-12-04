@@ -1,6 +1,6 @@
-# Contributing to Borrow Buddy
+# Contributing to Barrow Buddy
 
-Thanks for helping improve Borrow Buddy.
+Thanks for helping improve Barrow Buddy.
 
 ## Before You Start
 
