@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { threadKey, useNotifications } from './notificationContext'
 
-type Thread = {
+export type Thread = {
   id: string
   item_id: string
   borrower_id: string
@@ -27,6 +28,8 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [today] = useState(() => new Date().toDateString())
+  const { tick, watch, markRead } = useNotifications()
+  const loaded = Array.isArray(messages)
   const pendingMessage = useRef<{ id: string; body: string } | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
   const visibleMessages = Array.isArray(messages) ? messages.slice(0, messagePageSize).reverse() : []
@@ -49,7 +52,12 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
     }
     void load()
     return () => { active = false }
-  }, [client, itemId, borrowerId, revision, page])
+  }, [client, itemId, borrowerId, revision, page, tick])
+
+  useEffect(() => watch(itemId, borrowerId), [watch, itemId, borrowerId])
+  useEffect(() => {
+    if (loaded) markRead(itemId, borrowerId)
+  }, [loaded, tick, markRead, itemId, borrowerId])
 
   useEffect(() => {
     if (page === 0 && Array.isArray(messages) && transcript.current) {
@@ -145,6 +153,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [today] = useState(() => new Date().toDateString())
+  const { unread, tick } = useNotifications()
 
   useEffect(() => {
     let active = true
@@ -162,7 +171,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
     }
     void load()
     return () => { active = false }
-  }, [client, page, revision])
+  }, [client, page, revision, tick])
 
   if (selected) {
     const name = selected.other_name ?? 'CIT student'
@@ -203,8 +212,9 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
           {result.map((thread) => {
             const name = thread.other_name ?? 'CIT student'
             const date = new Date(thread.activity_at)
+            const count = unread[threadKey(thread.item_id, thread.borrower_id)] ?? 0
             return <li key={thread.id}>
-              <button type="button" className="conversation-row" onClick={() => { setShowItem(false); setSelected(thread) }}>
+              <button type="button" className={count ? 'conversation-row unread' : 'conversation-row'} onClick={() => { setShowItem(false); setSelected(thread) }}>
                 <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
                 <span className="conversation-row-copy">
                   <strong>{name}</strong>
@@ -214,6 +224,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
                 <time dateTime={thread.activity_at}>{date.toDateString() === today
                   ? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
                   : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
+                {count > 0 && <span className="unread-badge" aria-label={`${count} unread`}>{count}</span>}
               </button>
             </li>
           })}
