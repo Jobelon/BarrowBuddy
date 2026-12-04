@@ -12,7 +12,7 @@ type Listing = {
 type ListingResult = { items: Listing[]; more: boolean } | 'loading' | 'error'
 const pageSize = 12
 const categories = ['Electronics', 'Books & Notes', 'School Supplies', 'Tools & Equipment', 'Sports & Recreation', 'Other']
-const pictureBucket = 'listing-pictures'
+export const pictureBucket = 'listing-pictures'
 const pictureTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 function useListings(client: SupabaseClient, search: string, category: string, page: number, limit: number, retry: number, ownerId?: string) {
@@ -59,7 +59,7 @@ function useListings(client: SupabaseClient, search: string, category: string, p
   return result
 }
 
-function ListingPicture({ url, name }: { url?: string; name: string }) {
+export function ListingPicture({ url, name }: { url?: string; name: string }) {
   const [failed, setFailed] = useState(false)
   return (
     <div className="listing-photo">

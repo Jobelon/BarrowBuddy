@@ -5,6 +5,8 @@ import type { ProfileDetails } from './auth'
 import { Browse, Home, MyListings, Post } from './StudentListings'
 import { StudentMessages } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
+import { ChatDock } from './ChatDock'
+import { NotificationsProvider, UnreadBadge } from './notifications'
 import './StudentArea.css'
 
 const pages = [
@@ -61,6 +63,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
   }
 
   return (
+    <NotificationsProvider client={client} studentId={user.id}>
     <div className="student-shell" onClick={navigate}>
       <a className="student-skip" href="#student-main">Skip to content</a>
       <aside className="student-rail">
@@ -74,6 +77,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
               <span>{entry.name}</span>
+              {entry.name === 'Messages' && <UnreadBadge />}
             </a>
           ))}
         </nav>
@@ -95,6 +99,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
           onProfileSaved={onProfileSaved} onSignOut={onSignOut} signingOut={signingOut} signOutError={signOutError} />}
       </main>
+      <ChatDock client={client} studentId={user.id} />
     </div>
+    </NotificationsProvider>
   )
 }
