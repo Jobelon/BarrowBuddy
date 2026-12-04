@@ -30,7 +30,7 @@ function App() {
   const signup = route === '/signup'
 
   if (session === undefined) {
-    return <AuthLayout scene={signup ? 'pass' : 'exchange'}><p role="status">Loading BorrowBuddy…</p></AuthLayout>
+    return <AuthLayout scene={signup ? 'pass' : 'exchange'}><p role="status">Loading Barrow Buddy…</p></AuthLayout>
   }
 
   if (recovery) {
@@ -45,7 +45,7 @@ function App() {
     return (
       <AuthLayout scene="pass">
         <h1>Confirm your CIT email.</h1>
-        <p className="intro">A verified @cit.edu email is required to use BorrowBuddy.</p>
+        <p className="intro">A verified @cit.edu email is required to use Barrow Buddy.</p>
         <button type="button" className="text-button" onClick={async () => {
           await supabase?.auth.signOut({ scope: 'local' })
         }}>Sign out</button>

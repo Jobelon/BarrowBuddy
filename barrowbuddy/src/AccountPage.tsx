@@ -82,7 +82,7 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
       setStatus({ kind: 'complete', profile: saved })
       if (hasDraftMetadata) await client.auth.updateUser({ data: { borrowbuddy_profile: null } })
     } catch {
-      setError('We couldn’t reach BorrowBuddy. Try again.')
+      setError('We couldn’t reach Barrow Buddy. Try again.')
     } finally {
       setBusy(false)
     }
@@ -117,7 +117,7 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
       </>}
       {status.kind === 'incomplete' && <>
         <h1>Complete your profile.</h1>
-        <p className="intro">Add your student details to finish setting up BorrowBuddy.</p>
+        <p className="intro">Add your student details to finish setting up Barrow Buddy.</p>
         <form className="auth-form" onSubmit={completeProfile} aria-busy={busy}>
           <ProfileFields profile={status.profile} />
           <SubmitButton busy={busy}>{busy ? 'Please wait…' : 'Save profile'}</SubmitButton>

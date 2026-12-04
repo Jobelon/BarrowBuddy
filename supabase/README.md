@@ -1,4 +1,4 @@
-# BorrowBuddy backend
+# Barrow Buddy backend
 
 The migration creates the Supabase tables, policies, and borrowing functions. The database rejects new accounts and email changes outside the exact `cit.edu` domain. Access to application data requires a confirmed CIT email. The MVP uses mailbox access as its eligibility check.
 
@@ -10,8 +10,12 @@ In Supabase Authentication settings, enable the Email provider and **Confirm Ema
 
 1. After email confirmation, insert a row into `profiles` with `full_name`, `student_id_number`, and `program`. Supabase assigns the user's UUID, `student` role, and timestamps. Existing profiles can supply their missing student ID and program together on their next edit.
 2. To list an item, insert into `items` with `name` and optionally `description`. To browse, select items with `is_available = true`.
-3. Call `request_item` with `p_item_id`. A repeated request while it is pending returns the existing request.
-4. The owner calls `update_borrow_request` with `p_request_id` and `p_action` set to `accept`, `decline`, or `return`. The borrower can use `cancel` while their request is pending.
+3. Call `request_item_with_details` with `p_item_id`, `p_start_at`, `p_end_at`, `p_meetup_spot`, and optional `p_note`. A repeated request while it is pending returns the existing request. Dates must be within the next 90 days; the meetup spot is 1–120 characters and the note is at most 1,000 characters.
+4. The item owner calls `accept_borrow_request` with `p_request_id` and `p_due_at`. The deadline may be omitted when the borrower proposed an end date. Otherwise, the owner must provide a deadline within the next 90 days. Decline and return use `update_borrow_request` with `p_action` set to `decline` or `return`; borrowers can set `p_action` to `cancel` while their request is pending.
+
+The two new request RPCs return the updated `borrow_requests` row. The request table stores `requested_start_at`, `requested_end_at`, `meetup_spot`, and `borrower_note`; `due_at` stores the owner-confirmed return deadline. Existing requests remain valid with these fields null.
+
+Conversations are separate from borrow requests. `listing_threads` and `listing_messages` hold the private chat, while `borrow_requests` holds scheduling and request status. Start or open a conversation independently with `send_listing_message`; conversation access remains limited to the borrower and item owner.
 
 Acceptance makes the item unavailable and declines its other pending requests in the same transaction. Recording the return makes the item available again. Only the borrower and item owner can read the request.
 

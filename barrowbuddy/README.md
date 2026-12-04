@@ -1,6 +1,6 @@
-# BorrowBuddy
+# Barrow Buddy
 
-BorrowBuddy is a campus lending app for CIT students. The Vite app includes responsive login and sign-up screens with looping 3D scenes, plus email confirmation, password recovery, and student profile setup.
+Barrow Buddy is a campus lending app for CIT students. It includes item listings, borrow requests with date and meetup details, private conversations, and student account setup.
 
 ## Run locally
 
@@ -16,6 +16,8 @@ Keep **Confirm Email** enabled in Supabase. Add the app's exact origin with both
 When hosting the build, serve `index.html` for the app's routes so links to `/signup`, `/forgot-password`, and `/reset-password` load correctly.
 
 Sign-up details are held in the student's own Auth metadata until their CIT email is confirmed and the details are saved to `profiles`. The app then clears the temporary Auth metadata.
+
+Conversations and borrow requests have separate pages. Messages use the private listing conversation tables; request dates, meetup spots, borrower notes, and confirmed return deadlines use the `borrow_requests` table. Apply the migrations in `../supabase/migrations/` before running the app against a new Supabase project.
 
 ```sh
 npm run lint

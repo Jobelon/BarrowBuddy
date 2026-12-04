@@ -1,28 +1,28 @@
-# Borrow Buddy
+# Barrow Buddy
 
-Borrow Buddy is a community-focused app concept for making it easier to borrow, lend, and keep track of shared items.
+Barrow Buddy is a campus lending app for CIT students. It helps classmates share items, coordinate pickup, and keep track of return dates.
 
 The goal is to make sharing useful items more convenient, transparent, and organized for everyone involved.
 
 ## Vision
 
-Borrow Buddy aims to help people:
+Barrow Buddy helps people:
 
 - Find items they need without buying them unnecessarily.
 - Lend items with clear ownership and return expectations.
 - Keep track of active loans in one place.
 - Build trust through simple, responsible sharing.
 
-## Current Status
+## App
 
-The project is currently in the planning and design stage. This repository contains the initial project presentation and supporting notes; a runnable application has not been added yet.
+The Vite app and its local setup instructions are in [`barrowbuddy/`](barrowbuddy/README.md). Supabase schema changes are in [`supabase/migrations/`](supabase/migrations/).
 
-Planned product areas include:
+## Current capabilities
 
-- Item listings and availability.
-- Borrow and lend requests.
-- Loan status and return tracking.
-- Clear communication between borrowers and lenders.
+- CIT student signup, login, and profile setup.
+- Item listings, borrow requests, and return tracking.
+- Private listing conversations on their own page, separate from request management.
+- Borrow plans with dates, a meetup spot, and an optional note.
 
 ## Repository Contents
 
@@ -36,22 +36,14 @@ Planned product areas include:
 
 ## Getting Started
 
-There is no runnable application or package setup in the repository yet. To review the current project direction, open the [project presentation](Docs/PPT/BorrowBuddy.pptx).
+To run the app locally, follow the instructions in [`barrowbuddy/README.md`](barrowbuddy/README.md). To review the original project direction, open the [project presentation](Docs/PPT/BorrowBuddy.pptx).
 
-When implementation begins, setup and development instructions will be added here.
 
 ## Contributing
 
 Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull request.
 
 Use the issue templates to report a bug or propose a feature. For pull requests, describe the change, explain how it was checked, and keep the scope focused.
-
-## Roadmap
-
-1. Define the first release scope and user journeys.
-2. Choose the application stack and create the initial project structure.
-3. Build the core item, request, and loan-tracking workflows.
-4. Test the experience with real users and refine the design.
 
 ## License
 
