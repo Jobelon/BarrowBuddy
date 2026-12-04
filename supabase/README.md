@@ -22,3 +22,16 @@ Acceptance makes the item unavailable and declines its other pending requests in
 Students can read only their own profile. To show the owner's name on a listing, call `get_profile_name` with `p_profile_id` set to the item's `owner_id`. Use Supabase Auth to read the signed-in user's institutional email and to set or change their password. Auth stores the password hash separately.
 
 For an optional profile picture, upload a JPEG, PNG, or WebP (up to 5 MiB) to the private `profile-pictures` bucket at `<user-id>/avatar`. Set the file's content type explicitly and use upsert to replace it. After upload, set `profiles.avatar_path` to that same path. To remove it, delete the Storage object and clear `avatar_path`. Verified CIT users can download pictures with an authenticated Storage request. Only the account owner can upload, replace, or remove their picture.
+
+## Reports and system administrators
+
+`reports` stores student reports about a listing (`item_id`) or a student (`reported_user_id`) with a `reason` and optional `details`. Students can insert reports and read only their own; the reporter's identity is not shown to the reported student. Each reporter can have one open report per subject.
+
+A system administrator is a confirmed `cit.edu` account whose `profiles.role` is `admin`. Students cannot change their own role. To promote an account, create it through the app first, then run this in the Supabase SQL editor with the account's user id:
+
+```sql
+update public.profiles set role = 'admin' where id = '<user-id>';
+```
+
+Administrators see a **Reports** page in the app. `is_admin()` returns whether the signed-in account is an administrator. `review_report(p_report_id, p_status, p_note, p_remove_listing)` sets the status to `open`, `resolved`, or `dismissed`, stores a private note, and can remove the reported listing (declining its pending requests) unless the item is currently on loan.
+

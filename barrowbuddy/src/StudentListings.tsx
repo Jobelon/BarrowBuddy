@@ -3,6 +3,7 @@ import type { FormEvent, MouseEvent, ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
 import { ListingSkeleton } from './Skeleton'
+import { ReportButton } from './Reports'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -78,8 +79,9 @@ export function ListingPicture({ url, name }: { url?: string; name: string }) {
   )
 }
 
-function ItemDetails({ item, client, studentId, request, onClose }: {
+function ItemDetails({ item, client, studentId, request, onClose, inConversation = false, other }: {
   item: Listing; client: SupabaseClient; studentId: string; request: ReactNode; onClose: () => void
+  inConversation?: boolean; other?: { id: string; name: string }
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [owner, setOwner] = useState('')
@@ -145,7 +147,7 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
             <span className="student-initial" aria-hidden="true">{owner.charAt(0).toUpperCase() || 'C'}</span>
             <div><strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong><p className="student-muted">Verified CIT student</p></div>
           </div>
-          {!isOwner && <div className="listing-detail-request">
+          {!isOwner && !inConversation && <div className="listing-detail-request">
             {request}
             <a className="student-secondary" href={`/messages?item_id=${encodeURIComponent(item.id)}`}
               aria-disabled={startingConversation} onClick={(event) => void startConversation(event)}>
@@ -153,10 +155,85 @@ function ItemDetails({ item, client, studentId, request, onClose }: {
             </a>
             {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
           </div>}
+          <div className="listing-detail-report">
+            <ReportButton client={client} itemId={isOwner ? undefined : item.id}
+              userId={isOwner ? other?.id : item.owner_id}
+              subject={isOwner ? other?.name ?? 'This student' : owner || 'The owner'} />
+          </div>
         </div>
       </div>
     </dialog>
   )
+}
+
+/** Opens the full details window for one listing, for example from a conversation. */
+export function ItemPreview({ client, studentId, itemId, onClose, other }: {
+  client: SupabaseClient; studentId: string; itemId: string; onClose: () => void
+  /** The other student in the conversation, so an owner can report a borrower from here. */
+  other?: { id: string; name: string }
+}) {
+  const [item, setItem] = useState<Listing | 'loading' | 'error'>('loading')
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const { data, error } = await client.from('items')
+        .select('id, owner_id, name, description, category, image_path, created_at, is_available')
+        .eq('id', itemId).maybeSingle().overrideTypes<Listing | null, { merge: false }>()
+      if (!active) return
+      if (error || !data) {
+        setItem('error')
+        return
+      }
+      const signed = data.image_path
+        ? await client.storage.from(pictureBucket).createSignedUrl(data.image_path, 3600).catch(() => null)
+        : null
+      if (active) setItem({ ...data, imageUrl: signed?.data?.signedUrl ?? undefined })
+    }
+    void load().catch(() => { if (active) setItem('error') })
+    return () => { active = false }
+  }, [client, itemId])
+
+  if (item === 'loading') return <div className="listing-preview-status" role="status">Loading item…</div>
+  if (item === 'error') return <div className="listing-preview-status" role="alert">
+    Couldn’t load this item. It may have been removed.
+    <button type="button" className="student-secondary" onClick={onClose}>Close</button>
+  </div>
+  return <ItemDetails item={item} client={client} studentId={studentId} inConversation request={null} onClose={onClose}
+    other={other} />
+}
+
+type BorrowDraft = { itemId: string; start: string; end: string; meetup: string; note: string }
+
+function draftDates(draft: BorrowDraft) {
+  return { startAt: new Date(`${draft.start}T00:00:00`), endAt: new Date(`${draft.end}T23:59:59.999`) }
+}
+
+/** A last look at what is being borrowed, when, and where, before the request is sent. */
+function BorrowReview({ item, draft, sending, onEdit, onSend }: {
+  item: Listing; draft: BorrowDraft; sending: boolean; onEdit: () => void; onSend: () => void
+}) {
+  const { startAt, endAt } = draftDates(draft)
+  const days = Math.round((new Date(`${draft.end}T00:00:00`).getTime() - startAt.getTime()) / 86_400_000) + 1
+  const date = (value: Date) => value.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  return <section className="borrow-review" aria-labelledby="borrow-review-title">
+    <h3 id="borrow-review-title">Review your request</h3>
+    <div className="borrow-review-item">
+      <ListingPicture key={item.imageUrl} url={item.imageUrl} name={item.name} />
+      <div><strong>{item.name}</strong><span className="student-muted">{item.category}</span></div>
+    </div>
+    <dl>
+      <div><dt>Borrowing</dt><dd>{date(startAt)} – {date(endAt)} · {days} {days === 1 ? 'day' : 'days'}</dd></div>
+      <div><dt>Meetup</dt><dd>{draft.meetup}</dd></div>
+      {draft.note && <div><dt>Your note</dt><dd>{draft.note}</dd></div>}
+    </dl>
+    <p className="student-muted">The owner will see these details and can approve or decline. Please return the item in the same condition by the return date.</p>
+    <div className="student-actions">
+      <button type="button" className="student-primary" disabled={sending} onClick={onSend}>
+        {sending ? 'Sending…' : 'Send borrow request'}</button>
+      <button type="button" className="student-secondary" disabled={sending} onClick={onEdit}>Edit details</button>
+    </div>
+  </section>
 }
 
 function ListingGrid({ client, studentId, result, empty, quickRequest = false, onRetry, manage }: {
@@ -167,6 +244,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
   const [busy, setBusy] = useState<string | null>(null)
   const [requested, setRequested] = useState<string[]>([])
   const [failed, setFailed] = useState<string | null>(null)
+  const [draft, setDraft] = useState<(BorrowDraft & { reviewing: boolean }) | null>(null)
   const [dateLimits] = useState(() => {
     const now = Date.now()
     return {
@@ -195,34 +273,45 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
     return () => { active = false }
   }, [client, studentId, requestableKey])
 
-  async function requestItem(event: FormEvent<HTMLFormElement>, item: Listing) {
+  function reviewRequest(event: FormEvent<HTMLFormElement>, item: Listing) {
     event.preventDefault()
     if (busy) return
     const values = new FormData(event.currentTarget)
-    const start = String(values.get('start_date') ?? '')
-    const end = String(values.get('end_date') ?? '')
-    const meetup = String(values.get('meetup_spot') ?? '').trim()
-    const note = String(values.get('note') ?? '').trim()
-    const startAt = new Date(`${start}T00:00:00`)
-    const endAt = new Date(`${end}T23:59:59.999`)
-    const startLimit = localDateInput(new Date())
-    if (!start || !end || start < startLimit || !meetup || !Number.isFinite(startAt.getTime()) ||
-      !Number.isFinite(endAt.getTime()) || endAt <= startAt || endAt <= new Date() ||
-      endAt.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
+    const next: BorrowDraft = {
+      itemId: item.id,
+      start: String(values.get('start_date') ?? ''),
+      end: String(values.get('end_date') ?? ''),
+      meetup: String(values.get('meetup_spot') ?? '').trim(),
+      note: String(values.get('note') ?? '').trim(),
+    }
+    const { startAt, endAt } = draftDates(next)
+    if (!next.start || !next.end || next.start < localDateInput(new Date()) || !next.meetup ||
+      !Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime()) || endAt <= startAt ||
+      endAt <= new Date() || endAt.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
       setFailed(item.id)
       return
     }
+    setFailed(null)
+    setDraft({ ...next, reviewing: true })
+  }
+
+  async function sendRequest(item: Listing, request: BorrowDraft) {
+    if (busy) return
+    const { startAt, endAt } = draftDates(request)
     setBusy(item.id)
     setFailed(null)
     try {
       const { error } = await client.rpc('request_item_with_details', {
         p_item_id: item.id, p_start_at: startAt.toISOString(), p_end_at: endAt.toISOString(),
-        p_meetup_spot: meetup, p_note: note,
+        p_meetup_spot: request.meetup, p_note: request.note,
       })
       if (error) throw error
       setRequested((ids) => ids.includes(item.id) ? ids : [...ids, item.id])
+      setDraft(null)
+      window.dispatchEvent(new Event('borrow-requests-changed'))
     } catch {
       setFailed(item.id)
+      setDraft({ ...request, reviewing: false })
     } finally {
       setBusy(null)
     }
@@ -233,21 +322,23 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
     if (requested.includes(item.id)) return <a className="student-secondary" href="/inbox">Request sent · View requests</a>
     if (!primary) return <button className="student-secondary" type="button"
       onClick={() => setSelected(item.id)}>Plan a borrow request</button>
-    return <form className="borrow-plan" onSubmit={(event) => void requestItem(event, item)}>
+    const saved = draft?.itemId === item.id ? draft : null
+    if (saved?.reviewing) return <BorrowReview item={item} draft={saved} sending={busy === item.id}
+      onEdit={() => setDraft({ ...saved, reviewing: false })} onSend={() => void sendRequest(item, saved)} />
+    return <form className="borrow-plan" onSubmit={(event) => reviewRequest(event, item)}>
       <h3>Plan your borrow</h3>
       <div className="borrow-plan-dates">
-        <label>Start date<input name="start_date" type="date" min={dateLimits.start} required disabled={busy !== null} /></label>
+        <label>Start date<input name="start_date" type="date" min={dateLimits.start} required
+          defaultValue={saved?.start} disabled={busy !== null} /></label>
         <label>Return date<input name="end_date" type="date" min={dateLimits.start}
-          max={dateLimits.end} required disabled={busy !== null} /></label>
+          max={dateLimits.end} required defaultValue={saved?.end} disabled={busy !== null} /></label>
       </div>
       <label>Campus meetup spot<input name="meetup_spot" type="text" maxLength={120} required
-        placeholder="Where would you like to meet?" disabled={busy !== null} /></label>
+        placeholder="Where would you like to meet?" defaultValue={saved?.meetup} disabled={busy !== null} /></label>
       <label>Note to the owner <span className="student-muted">(optional)</span>
         <textarea name="note" rows={3} maxLength={1000} placeholder="Share a detail about the request."
-          disabled={busy !== null} /></label>
-      <button className="student-primary" type="submit" disabled={busy !== null}>
-        {busy === item.id ? 'Sending…' : 'Send borrow request'}
-      </button>
+          defaultValue={saved?.note} disabled={busy !== null} /></label>
+      <button className="student-primary" type="submit" disabled={busy !== null}>Review request</button>
       {failed === item.id && <p className="form-error" role="alert">Choose valid dates within the next 90 days, then try again. The item may also be unavailable.</p>}
     </form>
   }
@@ -282,7 +373,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
         </article>
       ))}
       {item && <ItemDetails key={item.id} item={item} client={client} studentId={studentId}
-        request={requestAction(item, true)} onClose={() => setSelected(null)} />}
+        request={requestAction(item, true)} onClose={() => { setSelected(null); setDraft(null); setFailed(null) }} />}
     </div>
   )
 }

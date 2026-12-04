@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { ListingConversations } from './ListingMessages'
 import { ListingPicture, pictureBucket } from './StudentListings'
 import { RowSkeleton } from './Skeleton'
+import { ReportButton } from './Reports'
 
 type BorrowRequest = {
   id: string
@@ -61,6 +62,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<BorrowRequest[] | 'loading' | 'error'>('loading')
   const [names, setNames] = useState<Record<string, string>>({})
+  const [pictures, setPictures] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -86,6 +88,11 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
         if (!active) return
         setResult(error || !data ? 'error' : data)
         if (!data?.length) return
+        const paths = [...new Set(data.flatMap((request) => request.item?.image_path ? [request.item.image_path] : []))]
+        if (paths.length) void client.storage.from(pictureBucket).createSignedUrls(paths, 3600).then(({ data: signed }) => {
+          if (active && signed) setPictures(Object.fromEntries(signed.flatMap((entry) =>
+            entry.path && entry.signedUrl ? [[entry.path, entry.signedUrl]] : [])))
+        }, () => {})
         const ids = new Set(data.slice(0, pageSize).map((request) => received ? request.borrower_id : request.item?.owner_id))
         ids.delete(undefined)
         const results = await Promise.allSettled([...ids].map(async (id) => {
@@ -171,8 +178,13 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
               : request.status === 'accepted' && new Date(request.due_at).getTime() < currentTime)
             return (
               <article className="student-panel request-row" key={request.id}>
+                <span className="request-thumb" aria-hidden="true">
+                  <ListingPicture key={request.item?.image_path ?? 'none'}
+                    url={request.item?.image_path ? pictures[request.item.image_path] : undefined} name="" />
+                </span>
                 <button type="button" className="request-open" aria-haspopup="dialog" onClick={() => setOpen(request)}>
                   <h2>{request.item?.name ?? 'Borrow request'}</h2>
+                  {request.item?.category && <span className="request-category">{request.item.category}</span>}
                   {name && <p className="student-muted request-person">{received ? 'From' : 'To'} {name}</p>}
                   <time dateTime={request.created_at}>{new Date(request.created_at).toLocaleDateString()}</time>
                   {request.requested_start_at && request.requested_end_at && <span className="request-deadline">
@@ -310,6 +322,10 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
           </div>
           <div className="student-actions listing-detail-actions">
             <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
+          </div>
+          <div className="listing-detail-report">
+            <ReportButton client={client} itemId={received ? undefined : request.item_id}
+              userId={received ? request.borrower_id : item?.owner_id} subject={person} />
           </div>
         </div>
       </div>
