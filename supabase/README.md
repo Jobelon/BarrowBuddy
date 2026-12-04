@@ -19,6 +19,8 @@ Conversations are separate from borrow requests. `listing_threads` and `listing_
 
 Acceptance makes the item unavailable and declines its other pending requests in the same transaction. Recording the return makes the item available again. Only the borrower and item owner can read the request.
 
+After the owner marks a request returned, they can call `submit_borrower_review` once with 1–5 stars and an optional private comment. Any verified student can call `get_borrower_rating` to see only the average stars and review count. Only the borrower can read their own rows in `borrower_reviews`, including comments. Owners can call `get_my_reviewed_request_ids` to hide the review action after submitting, without gaining access to private comments.
+
 Students can read only their own profile. To show the owner's name on a listing, call `get_profile_name` with `p_profile_id` set to the item's `owner_id`. Use Supabase Auth to read the signed-in user's institutional email and to set or change their password. Auth stores the password hash separately.
 
 For an optional profile picture, upload a JPEG, PNG, or WebP (up to 5 MiB) to the private `profile-pictures` bucket at `<user-id>/avatar`. Set the file's content type explicitly and use upsert to replace it. After upload, set `profiles.avatar_path` to that same path. To remove it, delete the Storage object and clear `avatar_path`. Verified CIT users can download pictures with an authenticated Storage request. Only the account owner can upload, replace, or remove their picture.

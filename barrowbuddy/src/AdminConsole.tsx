@@ -6,6 +6,7 @@ import { AdminAccounts, AdminListings } from './AdminAccounts'
 import { AdminReports } from './Reports'
 import { Avatar } from './Avatar'
 import { DarkModeToggle } from './DarkModeToggle'
+import { SignOutButton } from './SignOutButton'
 import { RowSkeleton } from './Skeleton'
 import { adminErrorMessage, formatDate, relativeDays } from './adminShared'
 import './StudentArea.css'
@@ -148,14 +149,6 @@ function AdminActivity({ client }: { client: SupabaseClient }) {
       ? <p className="student-empty">No admin actions yet.</p>
       : <section className="student-panel admin-section"><AuditList entries={audit.entries} /></section>)}
   </>
-}
-
-function SignOutButton({ busy, onSignOut }: { busy: boolean; onSignOut: () => void }) {
-  return <button type="button" className="student-notification admin-signout" aria-label="Sign out" title="Sign out"
-    disabled={busy} onClick={onSignOut}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-      strokeLinejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 17l-5-5 5-5 M5 12h11" /></svg>
-  </button>
 }
 
 type AdminConsoleProps = {

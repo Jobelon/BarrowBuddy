@@ -5,9 +5,10 @@ import type { ProfileDetails } from './auth'
 import { Browse, Home, MyListings, Post } from './StudentListings'
 import { BorrowRequestsPage, StudentConversations } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
-import { CreditScorePage } from './CreditScore'
+import { RatingPage } from './Rating'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
+import { SignOutButton } from './SignOutButton'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
 import './StudentArea.css'
@@ -26,12 +27,13 @@ const pages = [
   { name: 'Conversations', short: 'Chats', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
   { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
-  { name: 'My Credit Score', short: 'Credit', path: '/credit', icon: 'M4 17a9 9 0 1 1 16 0 M12 13l4-4 M8 19h8' },
+  { name: 'My Rating', short: 'Rating', path: '/rating', icon: 'M12 2l2.9 6 6.6 1-4.8 4.7 1.1 6.6L12 17.2l-5.8 3.1 1.1-6.6L2.5 9l6.6-1z' },
 ] as const
 
 
 function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/credit') return pages.find((entry) => entry.path === '/rating') ?? pages[0]
   return pages.find((entry) => entry.path === path) ?? pages[0]
 }
 
@@ -136,7 +138,6 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         </nav>
         <div className="student-account-tools">
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
-          <DarkModeToggle />
           <a className="student-identity-copy" href="/profile" title={profile.full_name}>
             <span>{profile.full_name}</span><small>CIT student</small>
           </a>
@@ -148,12 +149,16 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
           <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
+          <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
       </header>
       <main className="student-main" id="student-main" tabIndex={-1}>
         <div className="student-top-actions">
+          <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
+          <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
+        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
         {page.path === '/home' && <Home client={client} firstName={firstName} studentId={user.id} />}
         {page.path === '/browse' && <Browse client={client} studentId={user.id} />}
         {page.path === '/post' && <Post client={client} studentId={user.id} />}
@@ -161,8 +166,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/messages' && <StudentConversations client={client} studentId={user.id} />}
         {page.path === '/inbox' && <BorrowRequestsPage client={client} studentId={user.id} />}
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
-          onProfileSaved={onProfileSaved} onSignOut={onSignOut} signingOut={signingOut} signOutError={signOutError} />}
-        {page.path === '/credit' && <CreditScorePage client={client} studentId={user.id} />}
+          onProfileSaved={onProfileSaved} signingOut={signingOut} />}
+        {page.path === '/rating' && <RatingPage client={client} studentId={user.id} />}
       </main>
       <ChatDock client={client} studentId={user.id} />
     </div>

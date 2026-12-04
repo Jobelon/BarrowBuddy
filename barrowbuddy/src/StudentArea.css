@@ -74,8 +74,10 @@
 .student-mobile-header { display: none; }
 
 .student-main { position: relative; width: min(100%, 1260px); margin-inline: auto; padding: clamp(24px, 4vw, 60px); min-width: 0; }
-.student-top-actions { position: absolute; top: 10px; right: clamp(16px, 4vw, 60px); }
-.profile-credit-link { display: inline-flex; margin-top: 16px; }
+.student-top-actions { position: absolute; top: 10px; right: clamp(16px, 4vw, 60px); display: flex; align-items: center; gap: 8px; }
+.student-shell:not(.admin-shell) .student-main { padding-top: 66px; }
+.student-shell:not(.admin-shell) .student-account-tools { grid-template-columns: 42px minmax(0, 1fr); grid-template-areas: "avatar name"; row-gap: 0; }
+.profile-rating-link { display: inline-flex; margin-top: 16px; }
 .student-main h1, .student-main h2, .student-main h3 { margin: 0; line-height: 1.13; overflow-wrap: anywhere; }
 .student-main h1 { font-size: clamp(1.85rem, 3.6vw, 2.75rem); font-weight: 750; letter-spacing: -.035em; }
 .student-main h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
@@ -829,7 +831,7 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .student-nav a:is([href="/my-listings"], [href="/profile"]) { display: none; }
   .nav-pending { display: grid; }
-  .student-top-actions, .student-nav a[href="/credit"] { display: none; }
+  .student-top-actions, .student-nav a[href="/rating"] { display: none; }
   /* Post is an action, not a place: a compact filled square that never looks like the selected tab. */
   .student-nav a[href="/post"] svg, .student-nav a[href="/post"][aria-current] svg {
     width: 20px; height: 20px; padding: 6px; border-radius: 11px;
@@ -895,22 +897,42 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .admin-audit small { text-align: left; }
 }
 
-.credit-panel { display: grid; gap: 16px; max-width: 650px; margin-bottom: 16px; padding: clamp(17px, 3vw, 30px); }
-.credit-gauge-card { padding: 22px 16px 18px; border: 1px solid #dce8ef; border-radius: 18px; background: linear-gradient(145deg, #f8fcff, #edf7fa); color: #1c2938; text-align: center; }
-.credit-gauge-card .student-eyebrow { margin-bottom: 0; color: #64234b; }
-.credit-gauge { display: block; width: min(100%, 420px); height: auto; margin: 0 auto; overflow: visible; }
-.credit-gauge-track, .credit-gauge-progress { fill: none; stroke-width: 23; }
-.credit-gauge-track { stroke: #dbe5ec; }
-.credit-gauge-progress { stroke: url(#credit-arc-gradient); }
-.credit-gauge-tick { fill: #526477; font-size: 13px; font-weight: 700; }
-.credit-gauge-needle { stroke: url(#credit-needle-gradient); stroke-width: 7; stroke-linecap: round; }
-.credit-gauge-pivot { fill: #31435b; stroke: #fff; stroke-width: 2; }
-.credit-gauge-unavailable { opacity: .45; }
-.credit-gauge-value { fill: #1c2938; font-size: 31px; font-weight: 350; }
-.credit-gauge-total { fill: #526477; font-size: 16px; }
-.credit-gauge-caption { margin-top: -10px; color: #526477; font-size: .9rem; }
-.credit-panel p { max-width: 60ch; }
-.credit-panel dl { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
-.credit-panel dl div { flex: 1 1 130px; padding: 10px; border-radius: 9px; background: var(--tint); }
-.credit-panel dt { font-size: .77rem; color: var(--muted); }
-.credit-panel dd { margin: 2px 0 0; font-weight: 750; }
+.rating-panel, .rating-feedback { max-width: 650px; padding: clamp(18px, 3vw, 30px); margin-bottom: 16px; }
+.rating-score { display: flex; align-items: baseline; gap: 8px; color: var(--wine); }
+.rating-score strong { font-size: clamp(3rem, 8vw, 4.5rem); line-height: 1; }
+.rating-score > span { color: var(--muted); font-size: 1.2rem; }
+.star-rating { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: .82rem; white-space: nowrap; }
+.star-rating > span { color: #c58421; font-size: 1.15rem; letter-spacing: .025em; }
+.star-rating small, .rating-empty { color: var(--muted); }
+.rating-feedback > p { margin-top: 7px; }
+.rating-feedback ul { list-style: none; display: grid; gap: 10px; margin: 18px 0 0; padding: 0; }
+.rating-feedback li { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--tint); }
+.rating-feedback li > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.rating-feedback time { color: var(--muted); font-size: .78rem; }
+.rating-feedback li p { margin-top: 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.borrower-review-form { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--tint); }
+.borrower-review-form > button { justify-self: start; }
+.return-rating-dialog { width: min(480px, calc(100% - 32px)); }
+.return-rating-content { display: grid; gap: 16px; padding: clamp(20px, 4vw, 30px); }
+.return-rating-content > p { color: var(--muted); }
+.return-rating-content > .student-secondary { justify-self: start; }
+.review-stars { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; }
+.review-stars legend { margin-bottom: 7px; font-size: .82rem; font-weight: 700; }
+.review-stars label { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); cursor: pointer; }
+.review-stars label:has(input:checked) { border-color: #b67716; background: #fff1ca; }
+.review-stars label:focus-within { outline: 2px solid var(--wine); outline-offset: 2px; }
+.review-stars input { position: absolute; opacity: 0; }
+.review-stars label > span[aria-hidden] { color: #b67716; font-size: 1.5rem; }
+.review-comment { display: grid; gap: 6px; font-size: .84rem; font-weight: 700; }
+.review-comment textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 760px) {
+  .student-shell:not(.admin-shell) .student-main { padding-top: 20px; }
+  .student-shell:not(.admin-shell) .student-mobile-actions { gap: 5px; }
+}
+@media (max-width: 420px) {
+  .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 10px; }
+  .student-shell:not(.admin-shell) .student-mobile-header .student-brand { font-size: 1rem; }
+  .student-shell:not(.admin-shell) .student-mobile-actions > :is(.student-initial, .dark-toggle, .student-notification, .admin-signout) { width: 36px; height: 36px; }
+}
