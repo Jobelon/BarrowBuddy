@@ -8,7 +8,14 @@ import { StudentProfile } from './StudentProfile'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { NotificationsProvider, UnreadBadge } from './notifications'
+import { useProfilePicture } from './profilePicture'
 import './StudentArea.css'
+
+function ProfileAvatar({ initial, pictureUrl }: { initial: string; pictureUrl: string | null }) {
+  return <a className="student-initial" href="/profile" aria-label="Open your profile">
+    {pictureUrl ? <img src={pictureUrl} alt="" /> : initial}
+  </a>
+}
 
 const pages = [
   { name: 'Home', path: '/home', icon: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7' },
@@ -50,6 +57,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
   const [page, setPage] = useState(currentStudentPage)
   const [pendingRequestCount, setPendingRequestCount] = useState(0)
   const firstName = profile.full_name.split(/\s+/)[0]
+  const initial = firstName.slice(0, 1).toUpperCase()
+  const pictureUrl = useProfilePicture(client, user.id)
 
   useEffect(() => {
     let active = true
@@ -118,9 +127,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           ))}
         </nav>
         <div className="student-account-tools">
-          <a className="student-initial" href="/profile" aria-label="Open your profile">
-            {firstName.slice(0, 1).toUpperCase()}
-          </a>
+          <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
           <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
           <a className="student-identity-copy" href="/profile">
@@ -131,7 +138,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
       <header className="student-mobile-header">
         <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
         <div className="student-mobile-actions">
-          <a className="student-initial" href="/profile" aria-label="Open your profile">{firstName.slice(0, 1).toUpperCase()}</a>
+          <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
           <DarkModeToggle />
           <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
         </div>

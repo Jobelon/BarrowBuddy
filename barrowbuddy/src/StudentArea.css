@@ -359,7 +359,9 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .student-form-panel input[type="file"] { max-width: 100%; font-size: .88rem; }
 .student-form-panel input[type="file"]::file-selector-button { margin-right: 9px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--tint); color: var(--wine); font: inherit; cursor: pointer; }
 .student-profile-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; overflow-wrap: anywhere; }
-.student-profile-identity img, .student-profile-identity .student-initial { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
+.student-initial > img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.student-initial:has(> img) { overflow: hidden; padding: 0; }
+.student-profile-identity img,.student-profile-identity .student-initial { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; }
 .student-profile-identity .student-initial { font-size: 1.6rem; }
 .student-profile-identity h2 { font-size: 1.22rem; }
 .student-profile-identity .student-pill { text-transform: none; }
