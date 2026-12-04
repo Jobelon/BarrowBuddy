@@ -19,6 +19,8 @@ Sign-up details are held in the student's own Auth metadata until their CIT emai
 
 Conversations and borrow requests have separate pages. Messages use the private listing conversation tables; request dates, meetup spots, borrower notes, and confirmed return deadlines use the `borrow_requests` table. Apply the migrations in `../supabase/migrations/` before running the app against a new Supabase project.
 
+When an owner accepts or declines a request, the app posts a notice to the borrower in that listing's conversation (with the owner's optional decline note), so the borrower sees it through the chat bubble and unread badges. On desktop, the floating chat bubble in the bottom-right corner lists recent conversations; press Enter to send a message and Shift+Enter for a new line.
+
 ```sh
 npm run lint
 npm run build

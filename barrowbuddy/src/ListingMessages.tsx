@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { threadKey, useNotifications } from './notificationContext'
+import { MessageSkeleton, RowSkeleton } from './Skeleton'
 
 export type Thread = {
   id: string
@@ -103,7 +104,7 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
         <div className="listing-chat-heading">
           <button className="listing-refresh" type="button" onClick={() => refresh(0)}>Refresh messages</button>
         </div>
-        {messages === 'loading' && <p className="student-muted" role="status">Loading messages…</p>}
+        {messages === 'loading' && <MessageSkeleton />}
         {messages === 'error' && <p className="form-error" role="alert">Couldn’t load messages. Try refreshing.</p>}
         {Array.isArray(messages) && <>
           {messages.length === 0 && <p className="student-muted">No messages yet.</p>}
@@ -134,7 +135,13 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
       </div>
       <form className="listing-composer" onSubmit={send} aria-busy={busy}>
         <textarea aria-label="Your message" rows={1} maxLength={1000} required value={body} disabled={busy}
-          onChange={(event) => setBody(event.target.value)} placeholder="Write a message…" />
+          onChange={(event) => setBody(event.target.value)} placeholder="Write a message…"
+          enterKeyHint="send" aria-keyshortcuts="Enter"
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            event.currentTarget.form?.requestSubmit()
+          }} />
         <button className="student-primary" type="submit" disabled={busy || !body.trim()} aria-label="Send message">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
             <path d="m3 11 18-8-7 18-3-8-8-2Zm8 2L21 3" />
@@ -245,7 +252,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
       <MessageThread client={client} studentId={studentId} itemId={selected.item_id} borrowerId={selected.borrower_id} />
     </div>
   }
-  if (result === 'loading') return <p className="student-empty" role="status">Loading conversations…</p>
+  if (result === 'loading') return <RowSkeleton label="Loading conversations…" />
   if (result === 'error') return <div className="student-empty" role="alert">
     <p>Couldn’t load conversations.</p>
     <button type="button" className="student-secondary" onClick={() => setRevision(revision + 1)}>Try again</button>
