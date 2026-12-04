@@ -9,6 +9,7 @@ import { RatingPage } from './Rating'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { SignOutButton } from './SignOutButton'
+import { AdminWarnings } from './AdminWarnings'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
 import './StudentArea.css'
@@ -217,6 +218,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
         {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+        <AdminWarnings client={client} studentId={user.id} />
         {page.path === '/home' && <Home client={client} firstName={firstName} studentId={user.id} />}
         {page.path === '/browse' && <Browse client={client} studentId={user.id} />}
         {page.path === '/post' && <Post client={client} studentId={user.id} />}

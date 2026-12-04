@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { RowSkeleton } from './Skeleton'
 import { ItemPreview } from './StudentListings'
+import { ReasonDialog } from './AdminReasonDialog'
 
 const reasons = [
   ['scam', 'Scam or fraud'],
@@ -20,7 +21,7 @@ type Report = {
   id: string; reporter_id: string; item_id: string | null; reported_user_id: string | null
   reason: Reason; details: string | null; status: 'open' | 'resolved' | 'dismissed'
   admin_note: string | null; created_at: string; reviewed_at: string | null
-  item: { name: string; archived_at: string | null } | null
+  item: { name: string; owner_id: string; archived_at: string | null } | null
 }
 
 /** A small "Report" button that opens a form for reporting a listing and/or a student. */
@@ -121,12 +122,13 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   const [viewing, setViewing] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [accountAction, setAccountAction] = useState<{ report: Report; action: 'warn' | 'suspend' } | null>(null)
 
   useEffect(() => {
     let active = true
     async function load() {
       const { data, error } = await client.from('reports')
-        .select('id, reporter_id, item_id, reported_user_id, reason, details, status, admin_note, created_at, reviewed_at, item:items(name, archived_at)')
+        .select('id, reporter_id, item_id, reported_user_id, reason, details, status, admin_note, created_at, reviewed_at, item:items(name, owner_id, archived_at)')
         .eq('status', status).order('created_at', { ascending: status === 'open' }).limit(100)
         .overrideTypes<Report[], { merge: false }>()
       if (!active) return
@@ -156,14 +158,31 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
     setBusy(null)
     setMessage(error ? error.message || 'Couldn’t update this report.' : removeListing
       ? 'Listing removed and report resolved.' : `Report marked ${next}.`)
-    if (!error) setRevision((value) => value + 1)
+    if (!error) {
+      setRevision((value) => value + 1)
+      window.dispatchEvent(new Event('admin-reports-changed'))
+    }
+  }
+
+  async function actOnReport(report: Report, action: 'warn' | 'suspend', reason: string) {
+    setBusy(report.id)
+    setMessage('')
+    const { error } = await client.rpc('admin_action_on_report', {
+      p_report_id: report.id, p_action: action, p_reason: reason,
+    })
+    setBusy(null)
+    if (error) return error.message || 'Couldn’t take action on this report.'
+    setMessage(action === 'warn' ? 'Warning issued and report resolved.' : 'Account deactivated and report resolved.')
+    setRevision((value) => value + 1)
+    window.dispatchEvent(new Event('admin-reports-changed'))
+    return null
   }
 
   return <>
     <div className="student-page-heading">
       <p className="student-eyebrow">System administrator</p>
       <h1>Reports</h1>
-      <p>Review reports about listings and students, then resolve or dismiss them.</p>
+      <p>Review reports, remove listings, or warn and deactivate students for rule violations.</p>
     </div>
     <div className="inbox-filters" role="group" aria-label="Report status">
       {(['open', 'resolved', 'dismissed'] as const).map((option) => <button type="button" key={option}
@@ -180,18 +199,29 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
       ? <p className="student-empty">No {status} reports.</p>
       : <div className="request-list">{result.map((report) => <ReportRow key={report.id} report={report} names={names}
         busy={busy === report.id} onView={() => report.item_id && setViewing(report.item_id)}
-        onReview={(next, note, remove) => void review(report, next, note, remove)} />)}</div>)}
+        onReview={(next, note, remove) => void review(report, next, note, remove)}
+        onAccountAction={(action) => setAccountAction({ report, action })} />)}</div>)}
     {viewing && <ItemPreview client={client} studentId={adminId} itemId={viewing} admin onClose={() => setViewing(null)} />}
+    {accountAction && <ReasonDialog title={`${accountAction.action === 'warn' ? 'Warn' : 'Deactivate'} reported student?`}
+      required danger={accountAction.action === 'suspend'}
+      confirmLabel={accountAction.action === 'warn' ? 'Issue warning' : 'Deactivate account'}
+      body={accountAction.action === 'warn'
+        ? 'Describe the rule violation. The student will see and can acknowledge the warning. This report will be resolved.'
+        : 'Describe the violation. The student will lose access to borrowing, lending, and messages. This report will be resolved; access can be reactivated later.'}
+      onClose={() => setAccountAction(null)}
+      onConfirm={(reason) => actOnReport(accountAction.report, accountAction.action, reason)} />}
   </>
 }
 
-function ReportRow({ report, names, busy, onView, onReview }: {
+function ReportRow({ report, names, busy, onView, onReview, onAccountAction }: {
   report: Report; names: Record<string, string>; busy: boolean; onView: () => void
   onReview: (status: Report['status'], note: string, removeListing?: boolean) => void
+  onAccountAction: (action: 'warn' | 'suspend') => void
 }) {
   const [note, setNote] = useState(report.admin_note ?? '')
   const reporter = names[report.reporter_id] || 'CIT student'
   const reported = report.reported_user_id ? names[report.reported_user_id] || 'CIT student' : null
+  const subjectId = report.reported_user_id ?? report.item?.owner_id
   return <article className="student-panel report-row">
     <div className="report-row-head">
       <span className="student-pill" data-status={report.status === 'open' ? 'pending' : report.status}>{reasonLabel[report.reason]}</span>
@@ -207,6 +237,10 @@ function ReportRow({ report, names, busy, onView, onReview }: {
       <div className="student-actions">
         {report.item_id && <button type="button" className="student-secondary" onClick={onView}>View item</button>}
         <button type="button" className="student-primary" disabled={busy} onClick={() => onReview('resolved', note)}>Resolve</button>
+        {subjectId && <button type="button" className="student-secondary" disabled={busy}
+          onClick={() => onAccountAction('warn')}>Warn student</button>}
+        {subjectId && <button type="button" className="student-secondary is-danger" disabled={busy}
+          onClick={() => onAccountAction('suspend')}>Deactivate account</button>}
         {report.item_id && !report.item?.archived_at && <button type="button" className="student-danger" disabled={busy}
           onClick={() => { if (window.confirm('Remove this listing for everyone? Pending requests for it will be declined.')) onReview('resolved', note, true) }}>
           Remove listing</button>}

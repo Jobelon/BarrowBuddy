@@ -139,9 +139,9 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
     <AuthLayout scene="pass">
       {status.kind === 'loading' && <p role="status">Opening your student profile…</p>}
       {status.kind === 'suspended' && <>
-        <h1>Your account is suspended.</h1>
-        <p className="intro">A system administrator suspended this account on{' '}
-          {new Date(status.since).toLocaleDateString(undefined, { dateStyle: 'long' })}. While it is suspended you
+        <h1>Your account is deactivated.</h1>
+        <p className="intro">A system administrator deactivated this account on{' '}
+          {new Date(status.since).toLocaleDateString(undefined, { dateStyle: 'long' })}. While it is deactivated you
           can’t borrow, lend, or message on Barrow Buddy, and your listings are hidden.</p>
         {status.reason && <p className="suspended-reason"><strong>Reason:</strong> {status.reason}</p>}
         <p className="intro">If you think this is a mistake, contact the CIT system administrator.</p>
