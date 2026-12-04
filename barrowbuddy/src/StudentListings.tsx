@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
 import { ListingSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
+import { Avatar } from './Avatar'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -79,9 +80,9 @@ export function ListingPicture({ url, name }: { url?: string; name: string }) {
   )
 }
 
-function ItemDetails({ item, client, studentId, request, onClose, inConversation = false, other }: {
+function ItemDetails({ item, client, studentId, request, onClose, inConversation = false, other, admin = false }: {
   item: Listing; client: SupabaseClient; studentId: string; request: ReactNode; onClose: () => void
-  inConversation?: boolean; other?: { id: string; name: string }
+  inConversation?: boolean; other?: { id: string; name: string }; admin?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [owner, setOwner] = useState('')
@@ -144,7 +145,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
             {expanded ? 'Show less' : 'Show more'}</button>}
           <p className="student-muted">Listed <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString()}</time></p>
           <div className="listing-detail-owner">
-            <span className="student-initial" aria-hidden="true">{owner.charAt(0).toUpperCase() || 'C'}</span>
+            <Avatar client={client} userId={item.owner_id} name={owner} />
             <div><strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong><p className="student-muted">Verified CIT student</p></div>
           </div>
           {!isOwner && !inConversation && <div className="listing-detail-request">
@@ -155,11 +156,11 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
             </a>
             {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
           </div>}
-          <div className="listing-detail-report">
+          {!admin && <div className="listing-detail-report">
             <ReportButton client={client} itemId={isOwner ? undefined : item.id}
               userId={isOwner ? other?.id : item.owner_id}
               subject={isOwner ? other?.name ?? 'This student' : owner || 'The owner'} />
-          </div>
+          </div>}
         </div>
       </div>
     </dialog>
@@ -167,8 +168,10 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
 }
 
 /** Opens the full details window for one listing, for example from a conversation. */
-export function ItemPreview({ client, studentId, itemId, onClose, other }: {
+export function ItemPreview({ client, studentId, itemId, onClose, other, admin }: {
   client: SupabaseClient; studentId: string; itemId: string; onClose: () => void
+  /** Read-only view for system administrators: no report or borrow actions. */
+  admin?: boolean
   /** The other student in the conversation, so an owner can report a borrower from here. */
   other?: { id: string; name: string }
 }) {
@@ -200,7 +203,7 @@ export function ItemPreview({ client, studentId, itemId, onClose, other }: {
     <button type="button" className="student-secondary" onClick={onClose}>Close</button>
   </div>
   return <ItemDetails item={item} client={client} studentId={studentId} inConversation request={null} onClose={onClose}
-    other={other} />
+    other={other} admin={admin} />
 }
 
 type BorrowDraft = { itemId: string; start: string; end: string; meetup: string; note: string }

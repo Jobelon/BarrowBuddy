@@ -6,12 +6,30 @@ import { AuthLayout } from './AuthLayout'
 import { profileColumns, readProfile } from './auth'
 import type { ProfileDetails } from './auth'
 import { StudentArea } from './StudentArea'
+import { AdminConsole } from './AdminConsole'
 
 type ProfileState =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'complete'; profile: ProfileDetails }
+  | { kind: 'complete'; profile: ProfileDetails; role: Role }
+  | { kind: 'suspended'; reason: string | null; since: string }
   | { kind: 'incomplete'; profile?: Partial<ProfileDetails>; exists: boolean }
+
+type Role = 'student' | 'admin'
+type Account = { role: Role; suspended_at: string | null; suspended_reason: string | null }
+
+/** Role and suspension for the signed-in account. Works before the admin migrations are applied. */
+async function fetchAccount(client: SupabaseClient): Promise<Account> {
+  const { data, error } = await client.rpc('my_account')
+  if (!error) {
+    const row = (Array.isArray(data) ? data[0] : data) as Partial<Account> | undefined
+    return { role: row?.role === 'admin' ? 'admin' : 'student', suspended_at: row?.suspended_at ?? null,
+      suspended_reason: row?.suspended_reason ?? null }
+  }
+  if (error.code !== 'PGRST202' && error.code !== '42883') throw error
+  const { data: admin } = await client.rpc('is_admin')
+  return { role: admin === true ? 'admin' : 'student', suspended_at: null, suspended_reason: null }
+}
 
 async function fetchProfile(client: SupabaseClient, id: string) {
   const { data, error } = await client.from('profiles').select(profileColumns).eq('id', id).maybeSingle()
@@ -41,15 +59,23 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
 
   useEffect(() => {
     let active = true
+    let role: Role = 'student'
     async function load() {
       try {
+        const account = await fetchAccount(client)
+        if (!active) return
+        if (account.suspended_at) {
+          setStatus({ kind: 'suspended', reason: account.suspended_reason, since: account.suspended_at })
+          return
+        }
+        role = account.role
         const existing = await fetchProfile(client, id)
         if (!active) return
         const saved = readProfile(existing) ?? (draft ? await saveProfile(client, id, draft, Boolean(existing)) : null)
         if (!active) return
 
         if (saved) {
-          setStatus({ kind: 'complete', profile: saved })
+          setStatus({ kind: 'complete', profile: saved, role })
           if (hasDraftMetadata) await client.auth.updateUser({ data: { borrowbuddy_profile: null } })
         } else {
           setStatus({ kind: 'incomplete', exists: Boolean(existing), profile: draft ?? existing ?? undefined })
@@ -79,7 +105,7 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
         setError('We couldn’t save your profile. Check your student ID and try again.')
         return
       }
-      setStatus({ kind: 'complete', profile: saved })
+      setStatus({ kind: 'complete', profile: saved, role: 'student' })
       if (hasDraftMetadata) await client.auth.updateUser({ data: { borrowbuddy_profile: null } })
     } catch {
       setError('We couldn’t reach Barrow Buddy. Try again.')
@@ -99,14 +125,27 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
     window.location.replace('/login')
   }
 
+  if (status.kind === 'complete' && status.role === 'admin') {
+    return <AdminConsole client={client} user={user} profile={status.profile} onSignOut={signOut}
+      signingOut={busy} signOutError={error} />
+  }
+
   if (status.kind === 'complete') {
     return <StudentArea client={client} user={user} profile={status.profile} onSignOut={signOut}
-      signingOut={busy} signOutError={error} onProfileSaved={(profile) => setStatus({ kind: 'complete', profile })} />
+      signingOut={busy} signOutError={error} onProfileSaved={(profile) => setStatus({ kind: 'complete', profile, role: 'student' })} />
   }
 
   return (
     <AuthLayout scene="pass">
       {status.kind === 'loading' && <p role="status">Opening your student profile…</p>}
+      {status.kind === 'suspended' && <>
+        <h1>Your account is suspended.</h1>
+        <p className="intro">A system administrator suspended this account on{' '}
+          {new Date(status.since).toLocaleDateString(undefined, { dateStyle: 'long' })}. While it is suspended you
+          can’t borrow, lend, or message on Barrow Buddy, and your listings are hidden.</p>
+        {status.reason && <p className="suspended-reason"><strong>Reason:</strong> {status.reason}</p>}
+        <p className="intro">If you think this is a mistake, contact the CIT system administrator.</p>
+      </>}
       {status.kind === 'error' && <>
         <h1>We couldn’t open your profile.</h1>
         <p className="intro">Check your connection and try again.</p>

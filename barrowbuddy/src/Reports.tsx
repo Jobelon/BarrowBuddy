@@ -113,7 +113,7 @@ function ReportDialog({ client, itemId, userId, subject, onClose }: {
   </dialog>
 }
 
-export function AdminReports({ client, studentId }: { client: SupabaseClient; studentId: string }) {
+export function AdminReports({ client, adminId }: { client: SupabaseClient; adminId: string }) {
   const [status, setStatus] = useState<Report['status']>('open')
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<Report[] | 'loading' | 'error'>('loading')
@@ -181,7 +181,7 @@ export function AdminReports({ client, studentId }: { client: SupabaseClient; st
       : <div className="request-list">{result.map((report) => <ReportRow key={report.id} report={report} names={names}
         busy={busy === report.id} onView={() => report.item_id && setViewing(report.item_id)}
         onReview={(next, note, remove) => void review(report, next, note, remove)} />)}</div>)}
-    {viewing && <ItemPreview client={client} studentId={studentId} itemId={viewing} onClose={() => setViewing(null)} />}
+    {viewing && <ItemPreview client={client} studentId={adminId} itemId={viewing} admin onClose={() => setViewing(null)} />}
   </>
 }
 

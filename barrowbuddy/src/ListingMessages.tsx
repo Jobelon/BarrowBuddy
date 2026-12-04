@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { threadKey, useNotifications } from './notificationContext'
 import { MessageSkeleton, RowSkeleton } from './Skeleton'
 import { searchConversations, useDebounced } from './conversationSearch'
+import { Avatar } from './Avatar'
 
 export type Thread = {
   id: string
@@ -20,15 +21,15 @@ type Message = { id: string; sender_id: string; body: string; created_at: string
 const messagePageSize = 40
 const threadPageSize = 20
 
-export function ConversationSearch({ value, onChange, label = 'Search conversations' }: {
-  value: string; onChange: (value: string) => void; label?: string
+export function ConversationSearch({ value, onChange, label = 'Search conversations', placeholder = 'Search by name, item, or message' }: {
+  value: string; onChange: (value: string) => void; label?: string; placeholder?: string
 }) {
   return <div className="conversation-search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
     </svg>
     <input type="search" value={value} onChange={(event) => onChange(event.target.value)}
-      placeholder="Search by name, item, or message" aria-label={label} enterKeyHint="search" />
+      placeholder={placeholder} aria-label={label} enterKeyHint="search" />
   </div>
 }
 
@@ -273,7 +274,7 @@ export function ListingConversations({ client, studentId }: { client: SupabaseCl
               <button type="button" className={count ? 'conversation-row unread' : 'conversation-row'}
                 aria-label={`Chat with ${name} about ${thread.item?.name ?? 'this listing'}${count ? `, ${count} unread` : ''}`}
                 onClick={() => openChat(thread)}>
-                <span className="student-initial" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+                <Avatar client={client} userId={studentId === thread.borrower_id ? thread.item?.owner_id : thread.borrower_id} name={name} />
                 <span className="conversation-row-copy">
                   <strong>{name}</strong>
                   <span className="conversation-item-name">{thread.item?.name ?? 'Listing conversation'}</span>

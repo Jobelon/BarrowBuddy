@@ -27,11 +27,40 @@ For an optional profile picture, upload a JPEG, PNG, or WebP (up to 5 MiB) to th
 
 `reports` stores student reports about a listing (`item_id`) or a student (`reported_user_id`) with a `reason` and optional `details`. Students can insert reports and read only their own; the reporter's identity is not shown to the reported student. Each reporter can have one open report per subject.
 
-A system administrator is a confirmed `cit.edu` account whose `profiles.role` is `admin`. Students cannot change their own role. To promote an account, create it through the app first, then run this in the Supabase SQL editor with the account's user id:
+A system administrator is a confirmed `cit.edu` account whose `profiles.role` is `admin`. Students cannot change their own role. To promote the first administrator, create the account through the app, then run this in the Supabase SQL editor:
 
 ```sql
-update public.profiles set role = 'admin' where id = '<user-id>';
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'admin-account@cit.edu');
 ```
 
-Administrators see a **Reports** page in the app. `is_admin()` returns whether the signed-in account is an administrator. `review_report(p_report_id, p_status, p_note, p_remove_listing)` sets the status to `open`, `resolved`, or `dismissed`, stores a private note, and can remove the reported listing (declining its pending requests) unless the item is currently on loan.
+After that, administrators can promote others from the console. `review_report(p_report_id, p_status, p_note, p_remove_listing)` sets the status to `open`, `resolved`, or `dismissed`, stores a private note, and can remove the reported listing (declining its pending requests) unless the item is currently on loan.
 
+## Admin console and suspensions
+
+`20261204170000_add_admin_console.sql` turns the administrator into an IT-style account. Administrators get a separate console instead of the student pages, so they don't borrow or lend.
+
+- `my_account()` returns the signed-in account's `role`, `suspended_at`, and `suspended_reason`. It still works while the account is suspended, so the app can explain the suspension.
+- `admin_set_suspended(p_profile_id, p_suspend, p_reason)` suspends or restores a student. A suspended account fails `is_verified_student()`, so it loses access to all app data. Its listings are hidden, its pending requests are cancelled, and pending requests for its items are declined. Administrators cannot suspend themselves or another administrator.
+- `admin_set_role(p_profile_id, p_role)` makes an account `admin` or `student`. Administrators cannot change their own role.
+- `admin_remove_listing(p_item_id, p_reason)` archives any listing that is not on loan.
+- `admin_list_accounts`, `admin_list_listings`, `admin_overview`, `admin_overdue_loans`, and `admin_audit_entries` power the console pages.
+- `admin_audit_log` records every admin action, including report reviews. Only administrators can read it.
+
+## Applying migrations with the Supabase CLI
+
+The CLI is a dev dependency of the app. From `barrowbuddy/`, `npm run db -- <command>` runs it against this folder:
+
+```powershell
+npm run db -- login
+npm run db -- link --project-ref <your-project-ref>
+npm run db -- migration list --linked
+```
+
+Migrations applied in the SQL editor are not recorded in the CLI's history. Before the first `db push`, mark every migration that is already on the database as applied, or the CLI will try to run it again:
+
+```powershell
+npm run db -- migration repair --status applied 20261204070959
+```
+
+Then `npm run db -- db push --dry-run` shows what would run, and `npm run db -- db push` applies it.

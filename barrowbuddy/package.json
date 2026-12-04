@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db": "supabase --workdir .."
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.0",
@@ -20,6 +21,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.90.0",
+    "supabase": "^3.5.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }
