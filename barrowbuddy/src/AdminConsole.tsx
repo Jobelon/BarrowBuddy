@@ -9,6 +9,7 @@ import { DarkModeToggle } from './DarkModeToggle'
 import { SignOutButton } from './SignOutButton'
 import { RowSkeleton } from './Skeleton'
 import { adminErrorMessage, formatDate, relativeDays } from './adminShared'
+import { usePageContent } from './usePageContent'
 import './StudentArea.css'
 
 const pages = [
@@ -164,6 +165,7 @@ type AdminConsoleProps = {
 /** The system administrator's workspace: accounts, listings, reports, and the audit log. No borrowing. */
 export function AdminConsole({ client, user, profile, signingOut, signOutError, onSignOut }: AdminConsoleProps) {
   const [page, setPage] = useState(currentAdminPage)
+  const { main, skipToContent } = usePageContent(page.path, `${page.name} | Admin`)
   const [openReportCount, setOpenReportCount] = useState(0)
   const firstName = profile.full_name.split(/\s+/)[0]
 
@@ -201,6 +203,7 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
     const link = event.target.closest<HTMLAnchorElement>('a[href]')
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
     const url = new URL(link.href)
+    if (url.origin !== window.location.origin || url.hash) return
     const next = pages.find((entry) => entry.path === url.pathname)
     if (!next) return
     event.preventDefault()
@@ -211,7 +214,7 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
   }
 
   return <div className="student-shell admin-shell" onClick={navigate}>
-    <a className="student-skip" href="#admin-main">Skip to content</a>
+    <a className="student-skip" href="#admin-main" onClick={skipToContent}>Skip to content</a>
     <aside className="student-rail">
       <a className="student-brand" href="/admin">
         <img src="/favicon.svg" width="38" height="38" alt="" />
@@ -245,7 +248,7 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
         <SignOutButton busy={signingOut} onSignOut={onSignOut} />
       </div>
     </header>
-    <main className="student-main" id="admin-main" tabIndex={-1}>
+    <main ref={main} className="student-main" id="admin-main" tabIndex={-1}>
       {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
       {page.path === '/admin' && <AdminOverview client={client} firstName={firstName} />}
       {page.path === '/admin/accounts' && <AdminAccounts client={client} adminId={user.id} />}
