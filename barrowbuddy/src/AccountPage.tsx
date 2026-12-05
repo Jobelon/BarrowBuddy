@@ -7,6 +7,7 @@ import { profileColumns, readProfile } from './auth'
 import type { ProfileDetails } from './auth'
 import { StudentArea } from './StudentArea'
 import { AdminConsole } from './AdminConsole'
+import { MotionButton } from './MotionButton'
 
 type ProfileState =
   | { kind: 'loading' }
@@ -54,6 +55,7 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
   const [status, setStatus] = useState<ProfileState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const id = user.id
 
@@ -116,13 +118,16 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
 
   async function signOut() {
     setBusy(true)
-    const { error } = await client.auth.signOut({ scope: 'local' })
-    if (error) {
+    setSigningOut(true)
+    try {
+      const { error } = await client.auth.signOut({ scope: 'local' })
+      if (error) throw error
+      window.location.replace('/login')
+    } catch {
       setError('We couldn’t sign you out. Try again.')
       setBusy(false)
-      return
+      setSigningOut(false)
     }
-    window.location.replace('/login')
   }
 
   if (status.kind === 'complete' && status.role === 'admin') {
@@ -139,9 +144,9 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
     <AuthLayout scene="pass">
       {status.kind === 'loading' && <p role="status">Opening your student profile…</p>}
       {status.kind === 'suspended' && <>
-        <h1>Your account is suspended.</h1>
-        <p className="intro">A system administrator suspended this account on{' '}
-          {new Date(status.since).toLocaleDateString(undefined, { dateStyle: 'long' })}. While it is suspended you
+        <h1>Your account is deactivated.</h1>
+        <p className="intro">A system administrator deactivated this account on{' '}
+          {new Date(status.since).toLocaleDateString(undefined, { dateStyle: 'long' })}. While it is deactivated you
           can’t borrow, lend, or message on Barrow Buddy, and your listings are hidden.</p>
         {status.reason && <p className="suspended-reason"><strong>Reason:</strong> {status.reason}</p>}
         <p className="intro">If you think this is a mistake, contact the CIT system administrator.</p>
@@ -163,7 +168,8 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
         </form>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="text-button" type="button" disabled={busy} onClick={signOut}>Sign out</button>
+      <MotionButton className="text-button" type="button" busy={signingOut} disabled={busy}
+        busyLabel="Signing out…" onClick={signOut}>Sign out</MotionButton>
     </AuthLayout>
   )
 }

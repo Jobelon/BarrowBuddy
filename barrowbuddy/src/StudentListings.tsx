@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, MouseEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
 import { ListingSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { Avatar } from './Avatar'
+import { MotionButton } from './MotionButton'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -104,8 +105,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
     return () => { active = false }
   }, [client, item.owner_id])
 
-  async function startConversation(event: MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault()
+  async function startConversation() {
     if (startingConversation) return
     setStartingConversation(true)
     setConversationError('')
@@ -150,10 +150,10 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
           </div>
           {!isOwner && !inConversation && <div className="listing-detail-request">
             {request}
-            <a className="student-secondary" href={`/messages?item_id=${encodeURIComponent(item.id)}`}
-              aria-disabled={startingConversation} onClick={(event) => void startConversation(event)}>
-              {startingConversation ? 'Opening conversation…' : 'Message the owner'}
-            </a>
+            <MotionButton type="button" className="student-secondary" busy={startingConversation}
+              busyLabel="Opening conversation…" onClick={() => void startConversation()}>
+              Message the owner
+            </MotionButton>
             {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
           </div>}
           {!admin && <div className="listing-detail-report">
@@ -232,8 +232,8 @@ function BorrowReview({ item, draft, sending, onEdit, onSend }: {
     </dl>
     <p className="student-muted">The owner will see these details and can approve or decline. Please return the item in the same condition by the return date.</p>
     <div className="student-actions">
-      <button type="button" className="student-primary" disabled={sending} onClick={onSend}>
-        {sending ? 'Sending…' : 'Send borrow request'}</button>
+      <MotionButton type="button" className="student-primary" busy={sending} busyLabel="Sending request…"
+        onClick={onSend}>Send borrow request</MotionButton>
       <button type="button" className="student-secondary" disabled={sending} onClick={onEdit}>Edit details</button>
     </div>
   </section>
@@ -562,7 +562,8 @@ export function MyListings({ client, studentId }: { client: SupabaseClient; stud
         manage={(item) => removing === item.id ? <>
           <p>Remove this listing from Browse? Pending requests will be declined.</p>
           <div className="student-actions">
-            <button type="button" className="student-danger" disabled={busy} onClick={() => void remove(item)}>Confirm removal</button>
+            <MotionButton type="button" className="student-danger" busy={busy} busyLabel="Removing…"
+              onClick={() => void remove(item)}>Confirm removal</MotionButton>
             <button type="button" className="student-secondary" disabled={busy} onClick={() => setRemoving(null)}>Keep listing</button>
           </div>
         </> : <>

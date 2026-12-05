@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { ProfileDetails } from './auth'
 import { Browse, Home, MyListings, Post } from './StudentListings'
 import { BorrowRequestsPage, StudentConversations } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
+import { RatingPage } from './Rating'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
+import { SignOutButton } from './SignOutButton'
+import { AdminWarnings } from './AdminWarnings'
+import { BorrowNotifications } from './BorrowNotifications'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
 import './StudentArea.css'
@@ -25,23 +29,69 @@ const pages = [
   { name: 'Conversations', short: 'Chats', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
   { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
+  { name: 'My Rating', short: 'Rating', path: '/rating', icon: 'M12 2l2.9 6 6.6 1-4.8 4.7 1.1 6.6L12 17.2l-5.8 3.1 1.1-6.6L2.5 9l6.6-1z' },
 ] as const
 
+type StudentPage = (typeof pages)[number]
+const primaryPages = pages.filter((entry) => !['/my-listings', '/profile', '/rating'].includes(entry.path))
+const controlPages = pages.filter((entry) => ['/my-listings', '/profile', '/rating'].includes(entry.path))
 
 function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/credit') return pages.find((entry) => entry.path === '/rating') ?? pages[0]
   return pages.find((entry) => entry.path === path) ?? pages[0]
 }
 
-function BorrowNotifications({ count, active }: { count: number; active: boolean }) {
-  return <a className="student-notification" href="/inbox" aria-current={active ? 'page' : undefined}
-    aria-label={`${count} pending ${count === 1 ? 'borrow request' : 'borrow requests'}`}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4" />
-    </svg>
-    {count > 0 && <span className="student-notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+function PageLink({ entry, active, pendingRequestCount, onClick }: {
+  entry: StudentPage; active: boolean; pendingRequestCount: number; onClick?: () => void
+}) {
+  return <a href={entry.path} aria-current={active ? 'page' : undefined} onClick={onClick}
+    aria-label={entry.path === '/inbox' && pendingRequestCount
+      ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
+    <span className="nav-label" aria-hidden="true">{entry.name}</span>
+    <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
+    {entry.path === '/messages' && <UnreadBadge />}
+    {entry.path === '/inbox' && pendingRequestCount > 0 && <span className="unread-badge nav-pending" aria-hidden="true">
+      {pendingRequestCount > 99 ? '99+' : pendingRequestCount}</span>}
   </a>
+}
+
+function ControlsMenu({ page }: { page: StudentPage }) {
+  const details = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (details.current && !details.current.contains(event.target as Node)) details.current.open = false
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && details.current?.open) {
+        details.current.open = false
+        details.current.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
+  return <details ref={details} className="student-controls-menu">
+    <summary aria-label="Controls menu" title="Controls">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </summary>
+    <div className="student-controls-list" aria-label="Controls">
+      <strong>Controls</strong>
+      {controlPages.map((entry) => <PageLink key={entry.path} entry={entry} active={page.path === entry.path}
+        pendingRequestCount={0} onClick={() => { if (details.current) details.current.open = false }} />)}
+    </div>
+  </details>
 }
 
 type StudentAreaProps = {
@@ -113,43 +163,43 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
     <div className="student-shell" onClick={navigate}>
       <a className="student-skip" href="#student-main">Skip to content</a>
       <aside className="student-rail">
-        <a className="student-brand" href="/home">
-          <img src="/favicon.svg" width="38" height="38" alt="" />
-          <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
-        </a>
+        <div className="student-sidebar-header">
+          <ControlsMenu page={page} />
+          <a className="student-brand" href="/home">
+            <img src="/favicon.svg" width="32" height="32" alt="" />
+            <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
+          </a>
+        </div>
         <nav className="student-nav" aria-label="Student pages">
-          {pages.map((entry) => (
-            <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}
-              aria-label={entry.path === '/inbox' && pendingRequestCount
-                ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
-              <span className="nav-label" aria-hidden="true">{entry.name}</span>
-              <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
-              {entry.path === '/messages' && <UnreadBadge />}
-              {entry.path === '/inbox' && pendingRequestCount > 0 && <span className="unread-badge nav-pending" aria-hidden="true">
-                {pendingRequestCount > 99 ? '99+' : pendingRequestCount}</span>}
-            </a>
-          ))}
+          {primaryPages.map((entry) => <PageLink key={entry.path} entry={entry}
+            active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
         </nav>
         <div className="student-account-tools">
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
-          <DarkModeToggle />
-          <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
           <a className="student-identity-copy" href="/profile" title={profile.full_name}>
             <span>{profile.full_name}</span><small>CIT student</small>
           </a>
         </div>
       </aside>
       <header className="student-mobile-header">
-        <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+        <div className="student-mobile-leading">
+          <ControlsMenu page={page} />
+          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+        </div>
         <div className="student-mobile-actions">
-          <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
           <DarkModeToggle />
-          <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
+          <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
+          <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
       </header>
       <main className="student-main" id="student-main" tabIndex={-1}>
+        <div className="student-top-actions">
+          <DarkModeToggle />
+          <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
+          <SignOutButton busy={signingOut} onSignOut={onSignOut} />
+        </div>
+        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+        <AdminWarnings client={client} studentId={user.id} />
         {page.path === '/home' && <Home client={client} firstName={firstName} studentId={user.id} />}
         {page.path === '/browse' && <Browse client={client} studentId={user.id} />}
         {page.path === '/post' && <Post client={client} studentId={user.id} />}
@@ -157,7 +207,8 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/messages' && <StudentConversations client={client} studentId={user.id} />}
         {page.path === '/inbox' && <BorrowRequestsPage client={client} studentId={user.id} />}
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
-          onProfileSaved={onProfileSaved} onSignOut={onSignOut} signingOut={signingOut} signOutError={signOutError} />}
+          onProfileSaved={onProfileSaved} signingOut={signingOut} />}
+        {page.path === '/rating' && <RatingPage client={client} studentId={user.id} />}
       </main>
       <ChatDock client={client} studentId={user.id} />
     </div>

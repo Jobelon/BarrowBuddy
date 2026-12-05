@@ -19,6 +19,8 @@ Conversations are separate from borrow requests. `listing_threads` and `listing_
 
 Acceptance makes the item unavailable and declines its other pending requests in the same transaction. Recording the return makes the item available again. Only the borrower and item owner can read the request.
 
+After the owner marks a request returned, they can call `submit_borrower_review` once with 1–5 stars and an optional private comment. Any verified student can call `get_borrower_rating` to see only the average stars and review count. Only the borrower can read their own rows in `borrower_reviews`, including comments. Owners can call `get_my_reviewed_request_ids` to hide the review action after submitting, without gaining access to private comments.
+
 Students can read only their own profile. To show the owner's name on a listing, call `get_profile_name` with `p_profile_id` set to the item's `owner_id`. Use Supabase Auth to read the signed-in user's institutional email and to set or change their password. Auth stores the password hash separately.
 
 For an optional profile picture, upload a JPEG, PNG, or WebP (up to 5 MiB) to the private `profile-pictures` bucket at `<user-id>/avatar`. Set the file's content type explicitly and use upsert to replace it. After upload, set `profiles.avatar_path` to that same path. To remove it, delete the Storage object and clear `avatar_path`. Verified CIT users can download pictures with an authenticated Storage request. Only the account owner can upload, replace, or remove their picture.
@@ -27,14 +29,26 @@ For an optional profile picture, upload a JPEG, PNG, or WebP (up to 5 MiB) to th
 
 `reports` stores student reports about a listing (`item_id`) or a student (`reported_user_id`) with a `reason` and optional `details`. Students can insert reports and read only their own; the reporter's identity is not shown to the reported student. Each reporter can have one open report per subject.
 
-A system administrator is a confirmed `cit.edu` account whose `profiles.role` is `admin`. Students cannot change their own role. To promote the first administrator, create the account through the app, then run this in the Supabase SQL editor:
+A system administrator is a confirmed `cit.edu` account whose `profiles.role` is `admin`. Students cannot change their own role. To create the first administrator, sign up through the app with a dedicated CIT email, confirm the email, and complete the profile (the display name can be `SystemAdmin`). The account owner sets the password in the sign-up form. After the admin migrations are applied, replace the email below and run this in the Supabase SQL editor:
 
 ```sql
-update public.profiles set role = 'admin'
-where id = (select id from auth.users where email = 'admin-account@cit.edu');
+do $$
+declare admin_user_id uuid;
+begin
+  select u.id into admin_user_id
+  from auth.users u join public.profiles p on p.id = u.id
+  where lower(u.email) = lower('admin-account@cit.edu')
+    and u.email_confirmed_at is not null
+    and borrowbuddy_private.is_cit_email(u.email)
+    and p.suspended_at is null;
+  if admin_user_id is null then
+    raise exception 'Create and verify the CIT account before making it an administrator.';
+  end if;
+  update public.profiles set role = 'admin' where id = admin_user_id;
+end $$;
 ```
 
-After that, administrators can promote others from the console. `review_report(p_report_id, p_status, p_note, p_remove_listing)` sets the status to `open`, `resolved`, or `dismissed`, stores a private note, and can remove the reported listing (declining its pending requests) unless the item is currently on loan.
+After that, the account opens the Admin console at `/admin` when it signs in. Administrators can promote others from Accounts. `review_report(p_report_id, p_status, p_note, p_remove_listing)` sets the status to `open`, `resolved`, or `dismissed`, stores a private note, and can remove the reported listing (declining its pending requests) unless the item is currently on loan.
 
 ## Admin console and suspensions
 
@@ -46,6 +60,22 @@ After that, administrators can promote others from the console. `review_report(p
 - `admin_remove_listing(p_item_id, p_reason)` archives any listing that is not on loan.
 - `admin_list_accounts`, `admin_list_listings`, `admin_overview`, `admin_overdue_loans`, and `admin_audit_entries` power the console pages.
 - `admin_audit_log` records every admin action, including report reviews. Only administrators can read it.
+
+`20261204210000_add_admin_warnings.sql` adds a formal warning action. Administrators can warn a student from Accounts, or warn or suspend the student named in an open report (the listing owner for listing reports). Acting on a report resolves it in the same transaction. A warning records a required reason, appears in the student's app until acknowledged, and is included in the administrator's activity log. A suspension is reversible and its reason appears when the student signs in. The warning and report action RPCs check the administrator role on the server; clients cannot insert or edit warnings directly.
+
+`20261206120000_protect_moderation_notes_and_active_loans.sql` makes report notes available through the administrator-only `admin_list_reports(p_status)` RPC. Student queries against their reports must name the fields they need and omit `admin_note`. The reporter can see the report status. The reported student receives a warning or sees the deactivation reason through the existing account flow.
+
+A lender with an accepted loan must record the item's return before an administrator can deactivate the account from Reports or Accounts. If the return is still outstanding, the report stays open. Once the lender records the return, the administrator can retry the report action.
+
+## Deploying PR #39 from the SQL Editor
+
+Apply these migrations in order after the database has the schema from `20261204170000_add_admin_console.sql` and earlier migrations.
+
+1. `20261204190000_add_borrower_ratings.sql`
+2. `20261204210000_add_admin_warnings.sql`
+3. `20261206120000_protect_moderation_notes_and_active_loans.sql`
+
+Deploy the three together with the frontend that uses them. For a database where the first two migrations have already been applied, run only the final migration. Record SQL Editor deployments in the CLI migration history before a future `db push`.
 
 ## Applying migrations with the Supabase CLI
 

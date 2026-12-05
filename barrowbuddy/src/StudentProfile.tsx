@@ -11,10 +11,10 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
 type ProfileProps = {
   client: SupabaseClient; user: User; profile: ProfileDetails
   onProfileSaved: (profile: ProfileDetails) => void
-  onSignOut: () => void; signingOut: boolean; signOutError: string
+  signingOut: boolean
 }
 
-export function StudentProfile({ client, user, profile, onProfileSaved, onSignOut, signingOut, signOutError }: ProfileProps) {
+export function StudentProfile({ client, user, profile, onProfileSaved, signingOut }: ProfileProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -76,6 +76,7 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
         <p className="student-eyebrow">Your account</p>
         <h1>Profile</h1>
         <p>Manage your student details and profile picture.</p>
+        <a className="student-secondary profile-rating-link" href="/rating">View My Rating</a>
       </div>
       <section className="student-panel student-form-panel">
         <div className="student-profile-identity">
@@ -84,7 +85,8 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
           <div><h2>{profile.full_name}</h2><p className="student-muted">{user.email}</p></div>
           <span className="student-pill" data-status="available">Verified CIT email</span>
         </div>
-        <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+        <form className="auth-form" onSubmit={submit} aria-busy={busy}
+          onChange={() => { if (message) setMessage('') }}>
           <ProfileFields profile={profile} />
           <div className="field">
             <label htmlFor="picture">Profile picture <span className="student-muted">(optional)</span></label>
@@ -93,10 +95,9 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           {message && !error && <p className="student-feedback" role="status">{message}</p>}
-          <SubmitButton busy={busy || signingOut}>{busy ? 'Saving…' : 'Save profile'}</SubmitButton>
+          <SubmitButton busy={busy || signingOut} success={Boolean(message && !error)}>
+            {busy ? 'Saving…' : 'Save profile'}</SubmitButton>
         </form>
-        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
-        <button type="button" className="text-button" disabled={busy || signingOut} onClick={onSignOut}>Sign out</button>
       </section>
     </>
   )
