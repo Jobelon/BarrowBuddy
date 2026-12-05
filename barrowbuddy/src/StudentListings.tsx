@@ -15,7 +15,7 @@ type Listing = {
   is_available: boolean; rating_avg?: number | null; rating_count?: number
 }
 type ListingResult = { items: Listing[]; more: boolean; ratingsUnavailable: boolean } | 'loading' | 'error'
-type SortOrder = 'newest' | 'rating'
+type SortOrder = 'newest' | 'name' | 'rating'
 const listingColumns = 'id, owner_id, name, description, category, image_path, created_at, is_available'
 const ratedListingColumns = listingColumns + ', rating_avg, rating_count'
 const pageSize = 12
@@ -38,6 +38,7 @@ function useListings(client: SupabaseClient, search: string, category: string, p
       const start = page * limit
       function fetchPage(columns: string, order: SortOrder) {
         let query = client.from('items').select(columns).is('archived_at', null)
+        if (order === 'name') query = query.order('name')
         if (order === 'rating') query = query.order('rating_score', { ascending: false, nullsFirst: false })
         query = ownerId ? query.eq('owner_id', ownerId) : query.eq('is_available', true)
         if (search) query = query.ilike('name', '%' + search.replace(/[\\%_]/g, '\\$&') + '%')
@@ -49,7 +50,8 @@ function useListings(client: SupabaseClient, search: string, category: string, p
         const rated = await fetchPage(ratedListingColumns, sort)
         // Keep listings usable if the frontend deploys before the ratings migration.
         const ratingsUnavailable = rated.error?.code === '42703'
-        const { data, error } = ratingsUnavailable ? await fetchPage(listingColumns, 'newest') : rated
+        const { data, error } = ratingsUnavailable
+          ? await fetchPage(listingColumns, sort === 'rating' ? 'newest' : sort) : rated
         if (!active) return
         if (error || !data) {
           setResult('error')
@@ -466,11 +468,12 @@ export function Browse({ client, studentId }: { client: SupabaseClient; studentI
       <div className="listing-sort">
         <label htmlFor="item-sort">Sort by</label>
         <select id="item-sort" value={sort} onChange={(event) => { setSort(event.target.value as SortOrder); setPage(0) }}>
-          <option value="newest">Newest</option>
+          <option value="newest">Latest</option>
+          <option value="name">A–Z</option>
           <option value="rating">Top rated</option>
         </select>
         {sort === 'rating' && typeof result === 'object' && result.ratingsUnavailable &&
-          <span className="student-muted" role="status">Rating sort is unavailable. Showing newest first.</span>}
+          <span className="student-muted" role="status">Rating sort is unavailable. Showing the latest listings first.</span>}
       </div>
       <ListingGrid client={client} studentId={studentId} result={result} quickRequest
         empty={search || category ? 'No available items match your filters.' : 'No available items yet.'}

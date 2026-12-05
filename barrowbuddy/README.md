@@ -2,6 +2,8 @@
 
 Barrow Buddy is a campus lending app for CIT students. It includes item listings, borrow requests with date and meetup details, private conversations, and student account setup.
 
+On Browse, use **Latest** for the newest available listings, **A–Z** to sort by item name, or **Top rated** to sort by rating score. Sorting works with search and category filters and starts on the first page.
+
 ## Run locally
 
 Copy `.env.example` to `.env.local` and enter your Supabase project URL and **publishable** key.
