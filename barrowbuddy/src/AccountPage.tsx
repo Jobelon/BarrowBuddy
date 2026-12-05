@@ -117,17 +117,24 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
   }
 
   async function signOut() {
+    if (signingOut) return
+    setError('')
     setBusy(true)
     setSigningOut(true)
     try {
       const { error } = await client.auth.signOut({ scope: 'local' })
       if (error) throw error
-      window.location.replace('/login')
     } catch {
-      setError('We couldn’t sign you out. Try again.')
-      setBusy(false)
-      setSigningOut(false)
+      // Local sign-out can clear this device before server revocation fails.
+      const session = await client.auth.getSession().catch(() => null)
+      if (!session || session.error || session.data.session) {
+        setError('We couldn’t sign you out. Try again.')
+        setBusy(false)
+        setSigningOut(false)
+        return
+      }
     }
+    window.location.replace('/login')
   }
 
   if (status.kind === 'complete' && status.role === 'admin') {

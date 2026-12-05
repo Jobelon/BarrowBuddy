@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { StarRating } from './Rating'
 import { MotionButton } from './MotionButton'
 import type { RatingSummary } from './Rating'
+import { ProfileRatingLine, RatingPanel } from './Ratings'
 
 type BorrowRequest = {
   id: string
@@ -306,11 +307,13 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   {request.meetup_spot && request.status !== 'returned' &&
                     <span className="request-deadline request-meetup">Meetup: {request.meetup_spot}</span>}
                 </button>
-                {(actions.length > 0 || canReview) && <div className="student-actions request-row-actions">
+                {(actions.length > 0 || canReview || (!received && request.status === 'returned')) && <div className="student-actions request-row-actions">
                   <RequestActions request={request} actions={actions} busy={busy} onReview={() => { setReviewError(''); setOpen(request) }}
                     onAction={(action, extra) => void updateRequest(request, action, extra)} />
                   {canReview && <button type="button" className="student-primary" disabled={busy}
                     onClick={() => { setReviewError(''); setOpen(request) }}>Rate borrower</button>}
+                  {!received && request.status === 'returned' && <button type="button" className="student-secondary"
+                    aria-haspopup="dialog" onClick={() => setOpen(request)}>Rate lender and item</button>}
                 </div>}
               </article>
             )
@@ -452,6 +455,7 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
               <Avatar client={client} userId={received ? request.borrower_id : item?.owner_id} name={person} />
               <div><strong>{person}</strong><p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p>
                 {received && rating && <StarRating rating={rating.average_stars === null ? null : Number(rating.average_stars)} count={rating.review_count} />}
+                {!received && <ProfileRatingLine client={client} profileId={item?.owner_id} />}
               </div>
             </div>
             <dl>
@@ -476,6 +480,8 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
             }}>Message {person.split(/\s+/)[0]}</button>}
           </div>
           {canReview && <BorrowerReviewForm busy={busy} error={reviewError} onSubmit={onReview} />}
+          {!received && request.status === 'returned' && <RatingPanel key={request.id}
+            client={client} requestId={request.id} person={person} itemName={item?.name ?? 'this item'} />}
           <div className="listing-detail-report">
             <ReportButton client={client} itemId={received ? undefined : request.item_id}
               userId={received ? request.borrower_id : item?.owner_id} subject={person} />

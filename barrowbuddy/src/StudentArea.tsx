@@ -6,6 +6,7 @@ import { Browse, Home, MyListings, Post } from './StudentListings'
 import { BorrowRequestsPage, StudentConversations } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
 import { RatingPage } from './Rating'
+import { Leaderboard } from './Leaderboard'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { SignOutButton } from './SignOutButton'
@@ -30,11 +31,13 @@ const pages = [
   { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
   { name: 'My Rating', short: 'Rating', path: '/rating', icon: 'M12 2l2.9 6 6.6 1-4.8 4.7 1.1 6.6L12 17.2l-5.8 3.1 1.1-6.6L2.5 9l6.6-1z' },
+  { name: 'Leaderboards', path: '/leaderboard', icon: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3' },
 ] as const
 
 type StudentPage = (typeof pages)[number]
-const primaryPages = pages.filter((entry) => !['/my-listings', '/profile', '/rating'].includes(entry.path))
-const controlPages = pages.filter((entry) => ['/my-listings', '/profile', '/rating'].includes(entry.path))
+const controls = ['/my-listings', '/profile', '/rating', '/leaderboard']
+const primaryPages = pages.filter((entry) => !controls.includes(entry.path))
+const controlPages = pages.filter((entry) => controls.includes(entry.path))
 
 function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
@@ -184,13 +187,14 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
       <header className="student-mobile-header">
         <div className="student-mobile-leading">
           <ControlsMenu page={page} />
-          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" /><span>Barrow Buddy</span></a>
         </div>
         <div className="student-mobile-actions">
           <DarkModeToggle />
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
+        {signOutError && <p className="form-error student-mobile-signout-error" role="alert">{signOutError}</p>}
       </header>
       <main className="student-main" id="student-main" tabIndex={-1}>
         <div className="student-top-actions">
@@ -198,7 +202,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
-        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+        {signOutError && <p className="form-error student-desktop-signout-error" role="alert">{signOutError}</p>}
         <AdminWarnings client={client} studentId={user.id} />
         {page.path === '/home' && <Home client={client} firstName={firstName} studentId={user.id} />}
         {page.path === '/browse' && <Browse client={client} studentId={user.id} />}
@@ -209,6 +213,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
           onProfileSaved={onProfileSaved} signingOut={signingOut} />}
         {page.path === '/rating' && <RatingPage client={client} studentId={user.id} />}
+        {page.path === '/leaderboard' && <Leaderboard client={client} studentId={user.id} />}
       </main>
       <ChatDock client={client} studentId={user.id} />
     </div>

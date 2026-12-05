@@ -94,3 +94,15 @@ npm run db -- migration repair --status applied 20261204070959
 ```
 
 Then `npm run db -- db push --dry-run` shows what would run, and `npm run db -- db push` applies it.
+
+## Lender and item ratings and leaderboards
+
+`20261206120100_add_ratings_and_leaderboards.sql` extends the borrower ratings already on `main`. Lenders use the existing return prompt to leave one whole-star borrower rating and optional private feedback. The borrower leaderboard includes those ratings immediately, including reviews saved before this migration. Only the borrower can read their written feedback under **My Rating**.
+
+After a return, borrowers can rate the lender and the item from their sent request. Call `submit_rating(p_request_id, p_kind, p_stars)` with `p_kind` set to `lender` or `item`. Each kind accepts 0.5–5 stars in half-star steps, with one editable rating per loan. Students can read the ratings they submitted. Administrators can read individual lender and item ratings.
+
+`get_profile_rating_stats(p_profile_id)` returns separate borrower and lender averages and counts. `get_rating_leaderboard(p_kind, p_limit default 20)` returns the top students for `borrower` or `lender`, up to 50 plus the signed-in student's row when it falls below the cutoff. Both RPCs expose aggregates to verified users and exclude suspended accounts from the results.
+
+Browse sorts by an item's weighted rating when **Top rated** is selected. The item and student rankings weight scores with fewer ratings toward 3.5 stars. The UI shows the plain average and count. Item totals update atomically when ratings are added, edited, or deleted.
+
+After applying the PR #39 migrations, apply `20261206120100_add_ratings_and_leaderboards.sql` through the CLI or SQL Editor. The schema changes are additive. If the frontend goes live first, listings remain available and Browse uses **Newest** until the rating columns are available.
