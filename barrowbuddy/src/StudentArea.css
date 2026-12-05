@@ -939,8 +939,9 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .admin-audit li > div { min-width: 0; font-size: .9rem; }
 .admin-audit small { flex: none; font-size: .74rem; text-align: right; }
 .admin-overdue .request-deadline { flex: none; }
-.admin-signout { cursor: pointer; }
-.admin-signout:disabled { opacity: .6; cursor: progress; }
+.admin-signout, .student-signout { cursor: pointer; }
+.admin-signout:disabled, .student-signout:disabled { opacity: .6; cursor: progress; }
+.student-signout { padding: 0; }
 
 @media (max-width: 760px) {
   .student-mobile-actions .admin-signout { display: grid; }
@@ -988,15 +989,27 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 
 @media (max-width: 760px) {
   .student-shell:not(.admin-shell) .student-main { padding-top: 20px; }
-  .student-shell:not(.admin-shell) .student-mobile-actions { gap: 5px; }
+  .student-shell:not(.admin-shell) .student-mobile-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .student-mobile-leading .student-brand { min-width: 0; }
+  .student-mobile-leading .student-brand span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .student-shell:not(.admin-shell) .student-mobile-actions { gap: 6px; }
+  .student-shell:not(.admin-shell) .student-mobile-actions :is(.dark-toggle, .student-notification),
+  .student-mobile-leading .student-controls-menu > summary { width: 44px; height: 44px; }
+  .student-mobile-signout-error { grid-column: 1 / -1; margin: 0; }
+  .student-desktop-signout-error { display: none; }
 }
 @media (max-width: 420px) {
-  .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 10px; }
+  .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 12px; }
   .student-shell:not(.admin-shell) .student-mobile-header .student-brand { font-size: 1rem; }
   .student-shell:not(.admin-shell) .student-mobile-header .student-brand img { display: none; }
-  .student-shell:not(.admin-shell) .student-mobile-actions > :is(.student-initial, .dark-toggle, .student-notification, .admin-signout) { width: 36px; height: 36px; }
-  .student-shell:not(.admin-shell) .student-mobile-actions > .borrow-notifications > .student-notification { width: 36px; height: 36px; }
-  .student-shell:not(.admin-shell) .student-controls-menu > summary { width: 36px; height: 36px; }
 }
 
 /* Ratings and leaderboards */

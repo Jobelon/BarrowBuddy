@@ -187,13 +187,14 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
       <header className="student-mobile-header">
         <div className="student-mobile-leading">
           <ControlsMenu page={page} />
-          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" /><span>Barrow Buddy</span></a>
         </div>
         <div className="student-mobile-actions">
           <DarkModeToggle />
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
+        {signOutError && <p className="form-error student-mobile-signout-error" role="alert">{signOutError}</p>}
       </header>
       <main className="student-main" id="student-main" tabIndex={-1}>
         <div className="student-top-actions">
@@ -201,7 +202,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
-        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+        {signOutError && <p className="form-error student-desktop-signout-error" role="alert">{signOutError}</p>}
         <AdminWarnings client={client} studentId={user.id} />
         {page.path === '/home' && <Home client={client} firstName={firstName} studentId={user.id} />}
         {page.path === '/browse' && <Browse client={client} studentId={user.id} />}
