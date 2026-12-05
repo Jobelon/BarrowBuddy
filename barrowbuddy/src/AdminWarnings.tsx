@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MotionButton } from './MotionButton'
 
 type Warning = { id: string; reason: string; created_at: string }
 
@@ -45,8 +46,7 @@ export function AdminWarnings({ client, studentId }: { client: SupabaseClient; s
     <p>{current.reason}</p>
     {warnings.length > 1 && <p className="student-muted">{warnings.length - 1} more {warnings.length === 2 ? 'warning' : 'warnings'} to review.</p>}
     {error && <p className="form-error">{error}</p>}
-    <button type="button" className="student-secondary" disabled={busy} onClick={() => void acknowledge()}>
-      {busy ? 'Saving…' : 'Acknowledge warning'}
-    </button>
+    <MotionButton type="button" className="student-secondary" busy={busy} busyLabel="Saving…"
+      onClick={() => void acknowledge()}>Acknowledge warning</MotionButton>
   </section>
 }

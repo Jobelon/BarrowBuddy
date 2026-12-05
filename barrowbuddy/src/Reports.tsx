@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { RowSkeleton } from './Skeleton'
 import { ItemPreview } from './StudentListings'
 import { ReasonDialog } from './AdminReasonDialog'
+import { MotionButton } from './MotionButton'
 
 const reasons = [
   ['scam', 'Scam or fraud'],
@@ -105,8 +106,8 @@ function ReportDialog({ client, itemId, userId, subject, onClose }: {
             placeholder="What happened? Include dates or anything that helps." /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="student-actions">
-          <button type="submit" className="student-danger" disabled={state !== 'idle'}>
-            {state === 'sending' ? 'Sending…' : 'Send report'}</button>
+          <MotionButton type="submit" className="student-danger" busy={state === 'sending'}
+            busyLabel="Sending…">Send report</MotionButton>
           <button type="button" className="student-secondary" onClick={() => dialog.current?.close()}>Cancel</button>
         </div>
       </form>}
@@ -121,7 +122,9 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   const [names, setNames] = useState<Record<string, string>>({})
   const [viewing, setViewing] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [busyAction, setBusyAction] = useState<'resolved' | 'dismissed' | 'open' | 'remove' | null>(null)
   const [message, setMessage] = useState('')
+  const [messageError, setMessageError] = useState(false)
   const [accountAction, setAccountAction] = useState<{ report: Report; action: 'warn' | 'suspend' } | null>(null)
 
   useEffect(() => {
@@ -151,11 +154,15 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   async function review(report: Report, next: Report['status'], note: string, removeListing = false) {
     if (busy) return
     setBusy(report.id)
+    setBusyAction(removeListing ? 'remove' : next)
     setMessage('')
+    setMessageError(false)
     const { error } = await client.rpc('review_report', {
       p_report_id: report.id, p_status: next, p_note: note, p_remove_listing: removeListing,
     })
     setBusy(null)
+    setBusyAction(null)
+    setMessageError(Boolean(error))
     setMessage(error ? error.message || 'Couldn’t update this report.' : removeListing
       ? 'Listing removed and report resolved.' : `Report marked ${next}.`)
     if (!error) {
@@ -167,6 +174,7 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   async function actOnReport(report: Report, action: 'warn' | 'suspend', reason: string) {
     setBusy(report.id)
     setMessage('')
+    setMessageError(false)
     const { error } = await client.rpc('admin_action_on_report', {
       p_report_id: report.id, p_action: action, p_reason: reason,
     })
@@ -189,7 +197,8 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
         aria-pressed={status === option} onClick={() => { setStatus(option); setResult('loading'); setMessage('') }}>
         {option[0].toUpperCase() + option.slice(1)}</button>)}
     </div>
-    {message && <p className="student-feedback" role="status">{message}</p>}
+    {message && <p className={messageError ? 'form-error' : 'student-feedback'}
+      role={messageError ? 'alert' : 'status'}>{message}</p>}
     {result === 'loading' && <RowSkeleton label="Loading reports…" avatar={false} count={3} />}
     {result === 'error' && <div className="student-empty" role="alert">
       <p>Couldn’t load reports.</p>
@@ -198,7 +207,8 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
     {Array.isArray(result) && (result.length === 0
       ? <p className="student-empty">No {status} reports.</p>
       : <div className="request-list">{result.map((report) => <ReportRow key={report.id} report={report} names={names}
-        busy={busy === report.id} onView={() => report.item_id && setViewing(report.item_id)}
+        busy={busy === report.id} busyAction={busy === report.id ? busyAction : null}
+        onView={() => report.item_id && setViewing(report.item_id)}
         onReview={(next, note, remove) => void review(report, next, note, remove)}
         onAccountAction={(action) => setAccountAction({ report, action })} />)}</div>)}
     {viewing && <ItemPreview client={client} studentId={adminId} itemId={viewing} admin onClose={() => setViewing(null)} />}
@@ -213,8 +223,9 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   </>
 }
 
-function ReportRow({ report, names, busy, onView, onReview, onAccountAction }: {
-  report: Report; names: Record<string, string>; busy: boolean; onView: () => void
+function ReportRow({ report, names, busy, busyAction, onView, onReview, onAccountAction }: {
+  report: Report; names: Record<string, string>; busy: boolean
+  busyAction: 'resolved' | 'dismissed' | 'open' | 'remove' | null; onView: () => void
   onReview: (status: Report['status'], note: string, removeListing?: boolean) => void
   onAccountAction: (action: 'warn' | 'suspend') => void
 }) {
@@ -236,21 +247,25 @@ function ReportRow({ report, names, busy, onView, onReview, onAccountAction }: {
         <textarea rows={2} maxLength={1000} value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} /></label>
       <div className="student-actions">
         {report.item_id && <button type="button" className="student-secondary" onClick={onView}>View item</button>}
-        <button type="button" className="student-primary" disabled={busy} onClick={() => onReview('resolved', note)}>Resolve</button>
+        <MotionButton type="button" className="student-primary" busy={busy && busyAction === 'resolved'}
+          disabled={busy} busyLabel="Resolving…" onClick={() => onReview('resolved', note)}>Resolve</MotionButton>
         {subjectId && <button type="button" className="student-secondary" disabled={busy}
           onClick={() => onAccountAction('warn')}>Warn student</button>}
         {subjectId && <button type="button" className="student-secondary is-danger" disabled={busy}
           onClick={() => onAccountAction('suspend')}>Deactivate account</button>}
-        {report.item_id && !report.item?.archived_at && <button type="button" className="student-danger" disabled={busy}
+        {report.item_id && !report.item?.archived_at && <MotionButton type="button" className="student-danger"
+          busy={busy && busyAction === 'remove'} disabled={busy} busyLabel="Removing…"
           onClick={() => { if (window.confirm('Remove this listing for everyone? Pending requests for it will be declined.')) onReview('resolved', note, true) }}>
-          Remove listing</button>}
-        <button type="button" className="student-secondary" disabled={busy} onClick={() => onReview('dismissed', note)}>Dismiss</button>
+          Remove listing</MotionButton>}
+        <MotionButton type="button" className="student-secondary" busy={busy && busyAction === 'dismissed'}
+          disabled={busy} busyLabel="Dismissing…" onClick={() => onReview('dismissed', note)}>Dismiss</MotionButton>
       </div>
     </div> : <>
       {report.admin_note && <p className="request-note"><strong>Admin note:</strong> {report.admin_note}</p>}
       <div className="student-actions">
         {report.item_id && <button type="button" className="student-secondary" onClick={onView}>View item</button>}
-        <button type="button" className="student-secondary" disabled={busy} onClick={() => onReview('open', note)}>Reopen</button>
+        <MotionButton type="button" className="student-secondary" busy={busy && busyAction === 'open'}
+          disabled={busy} busyLabel="Reopening…" onClick={() => onReview('open', note)}>Reopen</MotionButton>
       </div>
     </>}
   </article>

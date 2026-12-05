@@ -7,6 +7,7 @@ import { RowSkeleton } from './Skeleton'
 import { ItemPreview, ListingPicture, pictureBucket } from './StudentListings'
 import { adminErrorMessage, formatDate } from './adminShared'
 import { ReasonDialog } from './AdminReasonDialog'
+import { MotionButton } from './MotionButton'
 
 const pageSize = 25
 
@@ -72,7 +73,9 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
   const [filter, setFilter] = useState<typeof accountFilters[number][0]>('all')
   const [revision, setRevision] = useState(0)
   const [message, setMessage] = useState('')
+  const [messageError, setMessageError] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [acting, setActing] = useState<'restore' | 'grant' | 'revoke' | null>(null)
   const [suspending, setSuspending] = useState<Account | null>(null)
   const [warning, setWarning] = useState<Account | null>(null)
   const list = useAdminList<Account>(client, 'admin_list_accounts', search, filter, revision)
@@ -80,6 +83,7 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
   async function run(account: Account, rpc: string, args: Record<string, unknown>, done: string) {
     setBusy(account.id)
     setMessage('')
+    setMessageError(false)
     const { error } = await client.rpc(rpc, args)
     setBusy(null)
     if (error) return adminErrorMessage(error, 'Couldn’t update this account.')
@@ -96,11 +100,13 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
       revoke: `Remove administrator access from ${account.full_name}? They will go back to the student pages.`,
     }
     if (!window.confirm(prompts[action])) return
+    setActing(action)
     const failure = action === 'restore'
       ? await run(account, 'admin_set_suspended', { p_profile_id: account.id, p_suspend: false, p_reason: null }, `${first}'s access is reactivated.`)
       : await run(account, 'admin_set_role', { p_profile_id: account.id, p_role: action === 'grant' ? 'admin' : 'student' },
         action === 'grant' ? `${first} is now a system administrator.` : `${first} is a student again.`)
-    if (failure) setMessage(failure)
+    if (failure) { setMessage(failure); setMessageError(true) }
+    setActing(null)
   }
 
   return <>
@@ -113,7 +119,8 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
       <ConversationSearch value={query} onChange={setQuery} label="Search accounts" placeholder="Search by name, email, or student ID" />
       <FilterTabs label="Account type" options={accountFilters} value={filter} onChange={setFilter} />
     </div>
-    {message && <p className="student-feedback" role="status">{message}</p>}
+    {message && <p className={messageError ? 'form-error' : 'student-feedback'}
+      role={messageError ? 'alert' : 'status'}>{message}</p>}
     {list.rows === 'loading' && <RowSkeleton label="Loading accounts…" count={4} />}
     {typeof list.rows === 'string' && list.rows !== 'loading' && <div className="student-empty" role="alert">
       <p>{list.rows}</p>
@@ -146,11 +153,17 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
             </div>
             {!self && <div className="admin-row-actions">
               {account.suspended_at
-                ? <button type="button" className="student-primary" disabled={busy === account.id} onClick={() => void act(account, 'restore')}>Reactivate</button>
+                ? <MotionButton type="button" className="student-primary"
+                    busy={busy === account.id && acting === 'restore'} disabled={busy === account.id}
+                    busyLabel="Reactivating…" onClick={() => void act(account, 'restore')}>Reactivate</MotionButton>
                 : account.role === 'admin'
-                  ? <button type="button" className="student-secondary" disabled={busy === account.id} onClick={() => void act(account, 'revoke')}>Remove admin</button>
+                  ? <MotionButton type="button" className="student-secondary"
+                      busy={busy === account.id && acting === 'revoke'} disabled={busy === account.id}
+                      busyLabel="Updating…" onClick={() => void act(account, 'revoke')}>Remove admin</MotionButton>
                   : <>
-                    <button type="button" className="student-secondary" disabled={busy === account.id} onClick={() => void act(account, 'grant')}>Make admin</button>
+                    <MotionButton type="button" className="student-secondary"
+                      busy={busy === account.id && acting === 'grant'} disabled={busy === account.id}
+                      busyLabel="Updating…" onClick={() => void act(account, 'grant')}>Make admin</MotionButton>
                     <button type="button" className="student-secondary" disabled={busy === account.id} onClick={() => setWarning(account)}>Warn</button>
                     <button type="button" className="student-secondary is-danger" disabled={busy === account.id} onClick={() => setSuspending(account)}>Deactivate</button>
                   </>}

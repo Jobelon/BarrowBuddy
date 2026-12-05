@@ -4,6 +4,7 @@ import { AccountPage } from './AccountPage'
 import { AuthForm } from './AuthForm'
 import { AuthLayout } from './AuthLayout'
 import { isCitEmail, supabase } from './auth'
+import { MotionButton } from './MotionButton'
 import './App.css'
 
 const route = window.location.pathname.replace(/\/$/, '')
@@ -14,6 +15,8 @@ const linkError = [window.location.search, window.location.hash.slice(1)].some((
 function App() {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
   const [recovery, setRecovery] = useState(route === '/reset-password')
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -46,9 +49,14 @@ function App() {
       <AuthLayout scene="pass">
         <h1>Confirm your CIT email.</h1>
         <p className="intro">A verified @cit.edu email is required to use Barrow Buddy.</p>
-        <button type="button" className="text-button" onClick={async () => {
-          await supabase?.auth.signOut({ scope: 'local' })
-        }}>Sign out</button>
+        {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+        <MotionButton type="button" className="text-button" busy={signingOut} busyLabel="Signing out…"
+          onClick={async () => {
+            if (!supabase) return
+            setSigningOut(true)
+            const { error } = await supabase.auth.signOut({ scope: 'local' })
+            if (error) { setSignOutError('Couldn’t sign out. Try again.'); setSigningOut(false) }
+          }}>Sign out</MotionButton>
       </AuthLayout>
     )
   }

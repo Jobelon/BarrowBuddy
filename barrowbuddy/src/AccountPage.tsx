@@ -7,6 +7,7 @@ import { profileColumns, readProfile } from './auth'
 import type { ProfileDetails } from './auth'
 import { StudentArea } from './StudentArea'
 import { AdminConsole } from './AdminConsole'
+import { MotionButton } from './MotionButton'
 
 type ProfileState =
   | { kind: 'loading' }
@@ -54,6 +55,7 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
   const [status, setStatus] = useState<ProfileState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
   const id = user.id
 
@@ -116,10 +118,12 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
 
   async function signOut() {
     setBusy(true)
+    setSigningOut(true)
     const { error } = await client.auth.signOut({ scope: 'local' })
     if (error) {
       setError('We couldn’t sign you out. Try again.')
       setBusy(false)
+      setSigningOut(false)
       return
     }
     window.location.replace('/login')
@@ -163,7 +167,8 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
         </form>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="text-button" type="button" disabled={busy} onClick={signOut}>Sign out</button>
+      <MotionButton className="text-button" type="button" busy={signingOut} disabled={busy}
+        busyLabel="Signing out…" onClick={signOut}>Sign out</MotionButton>
     </AuthLayout>
   )
 }

@@ -8,6 +8,7 @@ import { ReportButton } from './Reports'
 import { useNotifications } from './notificationContext'
 import { Avatar } from './Avatar'
 import { StarRating } from './Rating'
+import { MotionButton } from './MotionButton'
 import type { RatingSummary } from './Rating'
 
 type BorrowRequest = {
@@ -237,7 +238,9 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
         canReview={received && open.status === 'returned' && reviewedIds !== null && !reviewedIds.has(open.id)}
         reviewError={reviewError}
         onReview={(stars, comment) => void submitReview(open, stars, comment)}
-        actions={actionsFor(open, received)} onAction={(action, extra) => { setOpen(null); void updateRequest(open, action, extra) }}
+        actions={actionsFor(open, received)} onAction={(action, extra) => {
+          void updateRequest(open, action, extra).finally(() => setOpen(null))
+        }}
         onClose={() => { setOpen(null); setReviewError('') }} />}
       <div className="request-toolbar">
         <div className="inbox-filters" aria-label="Request direction" role="group">
@@ -350,19 +353,27 @@ function RequestActions({ request, actions, busy, onAction, onReview }: {
   /** In the list, approving first opens the full request so the owner reviews it. */
   onReview?: () => void
 }) {
+  const [pendingAction, setPendingAction] = useState<Action | null>(null)
+  const act = (action: Action, extra?: ActionExtra) => {
+    setPendingAction(action)
+    onAction(action, extra)
+  }
   return <>{actions.map((action) => action === 'accept' && onReview
     ? <button key={action} type="button" className="student-primary" disabled={busy} aria-haspopup="dialog"
       onClick={onReview}>Review request</button>
     : action === 'accept'
-    ? <AcceptRequestForm key={action} request={request} busy={busy} onAccept={(dueAt) => onAction('accept', { dueAt })} />
+    ? <AcceptRequestForm key={action} request={request} busy={busy} loading={pendingAction === 'accept'}
+      onAccept={(dueAt) => act('accept', { dueAt })} />
     : action === 'decline'
-      ? <DeclineRequestForm key={action} busy={busy} onDecline={(note) => onAction('decline', { note })} />
-      : <button key={action} type="button" disabled={busy}
+      ? <DeclineRequestForm key={action} busy={busy} loading={pendingAction === 'decline'}
+        onDecline={(note) => act('decline', { note })} />
+      : <MotionButton key={action} type="button" busy={busy && pendingAction === action} disabled={busy}
+        busyLabel="Updating…"
         className={action === 'return' ? 'student-primary' : 'student-secondary'}
-        onClick={() => onAction(action)}>{actionLabels[action]}</button>)}</>
+        onClick={() => act(action)}>{actionLabels[action]}</MotionButton>)}</>
 }
 
-function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (note: string) => void }) {
+function DeclineRequestForm({ busy, loading, onDecline }: { busy: boolean; loading: boolean; onDecline: (note: string) => void }) {
   const [open, setOpen] = useState(false)
   if (!open) return <button type="button" className="student-secondary is-danger" disabled={busy}
     aria-expanded={false} onClick={() => setOpen(true)}>{actionLabels.decline}</button>
@@ -374,7 +385,8 @@ function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (no
       <textarea name="note" rows={2} maxLength={500} autoFocus disabled={busy}
         placeholder="e.g. Sorry, I need it that week. Try again next month!" /></label>
     <div className="student-actions">
-      <button type="submit" className="student-danger" disabled={busy}>Decline request</button>
+      <MotionButton type="submit" className="student-danger" busy={busy && loading} disabled={busy}
+        busyLabel="Declining…">Decline request</MotionButton>
       <button type="button" className="student-secondary" disabled={busy} onClick={() => setOpen(false)}>Keep it</button>
     </div>
   </form>
@@ -420,9 +432,10 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
 
   return (
     <dialog ref={dialog} className="listing-dialog" aria-labelledby="request-detail-title" onClose={onClose}
-      onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+      onCancel={(event) => { if (busy) event.preventDefault() }}
+      onClick={(event) => { if (!busy && event.target === event.currentTarget) dialog.current?.close() }}>
       <div className="listing-dialog-inner">
-        <button className="listing-dialog-close" type="button" aria-label="Close request details"
+        <button className="listing-dialog-close" type="button" aria-label="Close request details" disabled={busy}
           onClick={() => dialog.current?.close()}>×</button>
         <ListingPicture key={imageUrl} url={imageUrl} name={item?.name ?? 'Item'} />
         <div className="listing-detail">
@@ -514,7 +527,7 @@ function BorrowerReviewForm({ busy, error, onSubmit }: {
       <textarea name="comment" rows={3} maxLength={1000} disabled={busy}
         placeholder="Share feedback with the borrower." /></label>
     {error && <p className="form-error" role="alert">{error}</p>}
-    <button type="submit" className="student-primary" disabled={busy}>{busy ? 'Sending…' : 'Send rating'}</button>
+    <MotionButton type="submit" className="student-primary" busy={busy} busyLabel="Sending…">Send rating</MotionButton>
   </form>
 }
 
@@ -532,8 +545,8 @@ function suggestedDeadline(request: BorrowRequest) {
   return fallback
 }
 
-function AcceptRequestForm({ request, busy, onAccept }: {
-  request: BorrowRequest; busy: boolean; onAccept: (dueAt: string) => void
+function AcceptRequestForm({ request, busy, loading, onAccept }: {
+  request: BorrowRequest; busy: boolean; loading: boolean; onAccept: (dueAt: string) => void
 }) {
   const [error, setError] = useState('')
   const [limits] = useState(() => ({
@@ -560,7 +573,8 @@ function AcceptRequestForm({ request, busy, onAccept }: {
       ? '(the borrower’s proposed date)' : '(suggested: one week)'}</span></span>
       <input name="due_at" type="datetime-local" required disabled={busy} defaultValue={limits.suggested}
         min={limits.min} max={limits.max} /></label>
-    <button type="submit" className="student-primary" disabled={busy}>Approve request</button>
+    <MotionButton type="submit" className="student-primary" busy={busy && loading} disabled={busy}
+      busyLabel="Approving…">Approve request</MotionButton>
     {error && <p className="form-error" role="alert">{error}</p>}
   </form>
 }

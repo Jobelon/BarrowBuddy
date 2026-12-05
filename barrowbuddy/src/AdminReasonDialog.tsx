@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { MotionButton } from './MotionButton'
 
 /** Asks for a reason before a moderation action, then runs it. */
 export function ReasonDialog({ title, body, confirmLabel, required, danger = true, onConfirm, onClose }: {
@@ -39,7 +40,8 @@ export function ReasonDialog({ title, body, confirmLabel, required, danger = tru
           <textarea name="reason" rows={3} maxLength={500} disabled={busy} required={required} /></label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="student-actions">
-          <button type="submit" className={danger ? 'student-danger' : 'student-primary'} disabled={busy}>{busy ? 'Working…' : confirmLabel}</button>
+          <MotionButton type="submit" className={danger ? 'student-danger' : 'student-primary'}
+            busy={busy} busyLabel="Working…">{confirmLabel}</MotionButton>
           <button type="button" className="student-secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
         </div>
       </form>

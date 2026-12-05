@@ -85,7 +85,8 @@ export function StudentProfile({ client, user, profile, onProfileSaved, signingO
           <div><h2>{profile.full_name}</h2><p className="student-muted">{user.email}</p></div>
           <span className="student-pill" data-status="available">Verified CIT email</span>
         </div>
-        <form className="auth-form" onSubmit={submit} aria-busy={busy}>
+        <form className="auth-form" onSubmit={submit} aria-busy={busy}
+          onChange={() => { if (message) setMessage('') }}>
           <ProfileFields profile={profile} />
           <div className="field">
             <label htmlFor="picture">Profile picture <span className="student-muted">(optional)</span></label>
@@ -94,7 +95,8 @@ export function StudentProfile({ client, user, profile, onProfileSaved, signingO
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           {message && !error && <p className="student-feedback" role="status">{message}</p>}
-          <SubmitButton busy={busy || signingOut}>{busy ? 'Saving…' : 'Save profile'}</SubmitButton>
+          <SubmitButton busy={busy || signingOut} success={Boolean(message && !error)}>
+            {busy ? 'Saving…' : 'Save profile'}</SubmitButton>
         </form>
       </section>
     </>
