@@ -10,6 +10,7 @@
 .student-rail {
   position: sticky;
   top: 0;
+  z-index: 4;
   height: 100svh;
   display: flex;
   flex-direction: column;
@@ -23,6 +24,10 @@
 .student-brand { color: var(--ink); font-size: 1.16rem; font-weight: 750; letter-spacing: -.03em; }
 .student-brand img { border-radius: 11px; box-shadow: var(--shadow-sm); }
 .student-brand img { flex: none; }
+.student-sidebar-header, .student-mobile-leading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.student-sidebar-header .student-brand { min-width: 0; font-size: .96rem; gap: 8px; white-space: nowrap; }
+.student-sidebar-header .student-brand small { font-size: .59rem; }
+.student-sidebar-header .student-brand span { min-width: 0; }
 .student-brand small, .student-identity-copy small {
   display: block;
   color: var(--muted);
@@ -46,22 +51,33 @@
 .student-nav svg { width: 20px; height: 20px; flex: none; }
 .student-nav a:hover { background: var(--tint); color: var(--ink); }
 .student-nav a[aria-current] { background: var(--tint); color: var(--wine); font-weight: 700; }
-.student-controls > summary { list-style: none; cursor: pointer; }
-.student-controls > summary::-webkit-details-marker { display: none; }
-.student-controls-sidebar > summary {
-  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px;
-  border-radius: 12px; color: var(--muted); font-size: .94rem; font-weight: 600;
+.student-controls-menu { position: relative; flex: none; }
+.student-controls-menu > summary {
+  display: grid; place-items: center; width: 42px; height: 42px;
+  border: 1px solid var(--border-strong); border-radius: 50%;
+  background: var(--surface); color: var(--wine); cursor: pointer; list-style: none;
 }
-.student-controls-sidebar > summary:hover,
-.student-controls-sidebar[open] > summary,
-.student-controls-sidebar:has(a[aria-current]) > summary { background: var(--tint); color: var(--wine); }
-.student-controls-sidebar > summary svg { width: 20px; height: 20px; flex: none; }
-.student-controls-chevron { margin-left: auto; transition: transform .18s ease; }
-.student-controls-sidebar[open] .student-controls-chevron { transform: rotate(180deg); }
-.student-controls-sidebar .student-controls-list {
-  display: grid; gap: 3px; margin: 4px 0 8px 20px; padding-left: 8px; border-left: 1px solid var(--border);
+.student-controls-menu > summary::-webkit-details-marker { display: none; }
+.student-controls-menu > summary svg { width: 20px; height: 20px; }
+.student-controls-menu > summary:hover,
+.student-controls-menu[open] > summary,
+.student-controls-menu:has(a[aria-current]) > summary { background: var(--tint); }
+.student-controls-list {
+  position: absolute; z-index: 12; top: calc(100% + 10px); left: 0;
+  display: grid; gap: 3px; width: min(244px, calc(100vw - 20px)); padding: 10px;
+  border: 1px solid var(--border); border-radius: 16px;
+  background: var(--surface); box-shadow: var(--shadow-pop);
 }
-.student-controls-mobile { display: none; }
+.student-controls-list > strong { padding: 6px 10px; color: var(--muted); font-size: .78rem; }
+.student-controls-list a {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px;
+  border-radius: 10px; color: var(--muted); font-size: .9rem; font-weight: 650; text-decoration: none;
+}
+.student-controls-list a:hover,
+.student-controls-list a[aria-current] { background: var(--tint); color: var(--wine); }
+.student-controls-list svg { width: 20px; height: 20px; flex: none; }
+.student-controls-list .nav-label { display: inline; }
+.student-controls-list .nav-label-short { display: none; }
 .student-account-tools {
   display: grid;
   grid-template-columns: 40px 40px 40px minmax(0, 1fr);
@@ -413,28 +429,9 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .student-shell { display: block; }
   .student-rail { display: contents; }
-  .student-rail > .student-brand, .student-account-tools { display: none; }
-  .student-controls-sidebar { display: none; }
-  .student-controls-mobile { display: block; position: relative; }
-  .student-controls-mobile > summary { cursor: pointer; }
-  .student-controls-mobile:is([open], :has(a[aria-current])) > summary { outline: 2px solid var(--wine); outline-offset: 2px; }
-  .student-controls-mobile .student-controls-list {
-    position: absolute; z-index: 5; top: calc(100% + 12px); right: 0;
-    display: grid; gap: 2px; width: min(230px, calc(100vw - 20px)); padding: 10px;
-    border: 1px solid var(--border); border-radius: 16px;
-    background: var(--surface); box-shadow: var(--shadow-pop);
-  }
-  .student-controls-mobile .student-controls-list > strong { padding: 5px 10px; font-size: .78rem; color: var(--muted); }
-  .student-controls-mobile .student-controls-list a {
-    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px;
-    border-radius: 10px; color: var(--muted); font-size: .9rem; font-weight: 600; text-decoration: none;
-  }
-  .student-controls-mobile .student-controls-list a:hover,
-  .student-controls-mobile .student-controls-list a[aria-current] { background: var(--tint); color: var(--wine); }
-  .student-controls-mobile .student-controls-list svg { width: 20px; height: 20px; flex: none; }
-  .student-controls-mobile .nav-label { display: inline; }
-  .student-controls-mobile .nav-label-short { display: none; }
+  .student-sidebar-header, .student-account-tools { display: none; }
   .student-mobile-header { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(14px); }
+  .student-mobile-header:has(.student-controls-menu[open]) { z-index: 8; }
   .student-mobile-header .student-brand { font-size: 1.15rem; }
   .student-mobile-actions { display: flex; align-items: center; gap: 7px; }
   .student-mobile-actions .student-initial, .student-mobile-actions .student-notification { width: 40px; height: 40px; }
@@ -996,7 +993,8 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 @media (max-width: 420px) {
   .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 10px; }
   .student-shell:not(.admin-shell) .student-mobile-header .student-brand { font-size: 1rem; }
+  .student-shell:not(.admin-shell) .student-mobile-header .student-brand img { display: none; }
   .student-shell:not(.admin-shell) .student-mobile-actions > :is(.student-initial, .dark-toggle, .student-notification, .admin-signout) { width: 36px; height: 36px; }
   .student-shell:not(.admin-shell) .student-mobile-actions > .borrow-notifications > .student-notification { width: 36px; height: 36px; }
-  .student-shell:not(.admin-shell) .student-controls-mobile > summary { width: 36px; height: 36px; }
+  .student-shell:not(.admin-shell) .student-controls-menu > summary { width: 36px; height: 36px; }
 }

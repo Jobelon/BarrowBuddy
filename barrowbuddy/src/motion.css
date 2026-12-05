@@ -21,7 +21,7 @@
   :is(button:not(:disabled), a[href], summary):hover { transform: translate3d(0, -2px, 0); }
   :where(.student-primary, .student-secondary, .student-danger, .primary-button,
     .student-notification, .dark-toggle, .admin-signout, .chat-launcher-button,
-    .inbox-filters button, .listing-filters button, .student-nav a, .student-controls > summary,
+    .inbox-filters button, .listing-filters button, .student-nav a, .student-controls-menu > summary,
     .report-button, .password-toggle):not(:disabled):hover {
     box-shadow: var(--motion-glow);
   }
@@ -75,6 +75,7 @@
 @media (hover: hover) and (pointer: fine) {
   .primary-button:hover > svg:not(.motion-check) { translate: 4px 0; }
   :is(.student-nav a[href="/post"], .student-controls-list a[href="/post"]):hover svg { transform: rotate(90deg); }
+  .student-controls-menu > summary:hover svg { transform: scaleX(.88); }
   :is(.student-notification, .borrow-notifications > summary):hover svg { transform: rotate(-12deg); }
   .dark-toggle:hover svg { transform: rotate(18deg); }
   .report-button:hover svg { transform: rotate(-9deg); }

@@ -58,19 +58,10 @@ function PageLink({ entry, active, pendingRequestCount, onClick }: {
   </a>
 }
 
-function ControlsMenu({ page, initial, pictureUrl, mobile = false }: {
-  page: StudentPage; initial: string; pictureUrl: string | null; mobile?: boolean
-}) {
+function ControlsMenu({ page }: { page: StudentPage }) {
   const details = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
-    if (!mobile && controlPages.some((entry) => entry.path === page.path) && details.current) {
-      details.current.open = true
-    }
-  }, [mobile, page.path])
-
-  useEffect(() => {
-    if (!mobile) return
     const closeOutside = (event: PointerEvent) => {
       if (details.current && !details.current.contains(event.target as Node)) details.current.open = false
     }
@@ -86,21 +77,17 @@ function ControlsMenu({ page, initial, pictureUrl, mobile = false }: {
       document.removeEventListener('pointerdown', closeOutside)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [mobile])
+  }, [])
 
-  return <details ref={details} className={`student-controls ${mobile ? 'student-controls-mobile' : 'student-controls-sidebar'}`}>
-    {mobile ? <summary className="student-initial" aria-label="Controls menu">
-      {pictureUrl ? <img src={pictureUrl} alt="" /> : initial}
-    </summary> : <summary>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+  return <details ref={details} className="student-controls-menu">
+    <summary aria-label="Controls menu" title="Controls">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M18.4 5.6l-2.1 2.1m-8.6 8.6-2.1 2.1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8" />
+        <path d="M4 6h16M4 12h16M4 18h16" />
       </svg>
-      <span>Controls</span>
-      <span className="student-controls-chevron" aria-hidden="true">⌄</span>
-    </summary>}
+    </summary>
     <div className="student-controls-list" aria-label="Controls">
-      {mobile && <strong>Controls</strong>}
+      <strong>Controls</strong>
       {controlPages.map((entry) => <PageLink key={entry.path} entry={entry} active={page.path === entry.path}
         pendingRequestCount={0} onClick={() => { if (details.current) details.current.open = false }} />)}
     </div>
@@ -176,14 +163,16 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
     <div className="student-shell" onClick={navigate}>
       <a className="student-skip" href="#student-main">Skip to content</a>
       <aside className="student-rail">
-        <a className="student-brand" href="/home">
-          <img src="/favicon.svg" width="38" height="38" alt="" />
-          <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
-        </a>
+        <div className="student-sidebar-header">
+          <ControlsMenu page={page} />
+          <a className="student-brand" href="/home">
+            <img src="/favicon.svg" width="32" height="32" alt="" />
+            <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
+          </a>
+        </div>
         <nav className="student-nav" aria-label="Student pages">
           {primaryPages.map((entry) => <PageLink key={entry.path} entry={entry}
             active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
-          <ControlsMenu page={page} initial={initial} pictureUrl={pictureUrl} />
         </nav>
         <div className="student-account-tools">
           <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
@@ -193,9 +182,11 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         </div>
       </aside>
       <header className="student-mobile-header">
-        <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+        <div className="student-mobile-leading">
+          <ControlsMenu page={page} />
+          <a className="student-brand" href="/home"><img src="/favicon.svg" width="32" height="32" alt="" />Barrow Buddy</a>
+        </div>
         <div className="student-mobile-actions">
-          <ControlsMenu page={page} initial={initial} pictureUrl={pictureUrl} mobile />
           <DarkModeToggle />
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
