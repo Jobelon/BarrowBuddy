@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { ProfileFields, SubmitButton } from './AuthFields'
 import { profileColumns, readProfile } from './auth'
 import type { ProfileDetails } from './auth'
+import { RatingSummary } from './Ratings'
 import { announceProfilePicture, profilePictureBucket as pictureBucket, useProfilePicture } from './profilePicture'
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp']
@@ -77,6 +78,7 @@ export function StudentProfile({ client, user, profile, onProfileSaved, onSignOu
         <h1>Profile</h1>
         <p>Manage your student details and profile picture.</p>
       </div>
+      <RatingSummary client={client} userId={id} />
       <section className="student-panel student-form-panel">
         <div className="student-profile-identity">
           {pictureUrl ? <img src={pictureUrl} alt="Your profile picture" width="64" height="64" />

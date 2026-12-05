@@ -64,3 +64,17 @@ npm run db -- migration repair --status applied 20261204070959
 ```
 
 Then `npm run db -- db push --dry-run` shows what would run, and `npm run db -- db push` applies it.
+
+## Ratings and leaderboards
+
+`20261205090000_add_ratings_and_leaderboards.sql` adds half-star ratings. After a request is `returned`, the two people involved can rate it with `submit_rating(p_request_id, p_kind, p_stars)`:
+
+- `borrower`: the item owner rates the person who borrowed (only the owner may do this).
+- `lender`: the borrower rates the item owner.
+- `item`: the borrower rates the item.
+
+`p_stars` is 0.5 to 5 in half-star steps. There is one rating per request and kind; calling the function again changes it. The `ratings` table has no insert, update, or delete grants, and a student can read only the ratings they gave (administrators can read all).
+
+A trigger keeps the totals current. `items.rating_avg`, `rating_count`, and `rating_score` hold an item's totals, and `profile_rating_stats` holds each student's totals as a borrower and as a lender. Every verified student can read the totals, except for suspended accounts. `rating_score` is a smoothed score, `(sum of stars + 3 * 3.5) / (ratings + 3)`, used for ranking so a single 5-star rating can't beat a long record of good ones. Tune it in `borrowbuddy_private.rating_score`; existing totals only pick up a changed formula when a rating next changes.
+
+`get_rating_leaderboard(p_kind, p_limit default 20)` takes `lender` or `borrower` and returns `profile_id`, `full_name`, `rating_avg`, `rating_count`, and `rank`, best first, for at most 50 students. It also returns the signed-in student's own row when they rank lower, and it leaves out suspended accounts. Browse's "Top rated" sort orders by `items.rating_score` descending with nulls last, then newest first.

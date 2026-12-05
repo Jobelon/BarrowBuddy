@@ -5,13 +5,17 @@ import { Field, SubmitButton } from './AuthFields'
 import { ListingSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { Avatar } from './Avatar'
+import { ProfileRatingLine } from './Ratings'
+import { StarDisplay } from './Stars'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
   category: string; image_path: string | null; created_at: string; imageUrl?: string
-  is_available: boolean
+  is_available: boolean; rating_avg: number | null; rating_count: number
 }
 type ListingResult = { items: Listing[]; more: boolean } | 'loading' | 'error'
+type SortOrder = 'newest' | 'rating'
+const listingColumns = 'id, owner_id, name, description, category, image_path, created_at, is_available, rating_avg, rating_count'
 const pageSize = 12
 const categories = ['Electronics', 'Books & Notes', 'School Supplies', 'Tools & Equipment', 'Sports & Recreation', 'Other']
 export const pictureBucket = 'listing-pictures'
@@ -22,7 +26,7 @@ function localDateInput(date: Date) {
   return local.toISOString().slice(0, 10)
 }
 
-function useListings(client: SupabaseClient, search: string, category: string, page: number, limit: number, retry: number, ownerId?: string) {
+function useListings(client: SupabaseClient, search: string, category: string, page: number, limit: number, retry: number, ownerId?: string, sort: SortOrder = 'newest') {
   const [result, setResult] = useState<ListingResult>('loading')
 
   useEffect(() => {
@@ -30,9 +34,11 @@ function useListings(client: SupabaseClient, search: string, category: string, p
     async function load() {
       setResult('loading')
       const start = page * limit
-      let query = client.from('items').select('id, owner_id, name, description, category, image_path, created_at, is_available')
-        .is('archived_at', null).order('created_at', { ascending: false }).order('id')
-        .range(start, start + limit)
+      const filtered = client.from('items').select(listingColumns).is('archived_at', null)
+      // "Top rated" lists rated items first by their smoothed score; unrated items follow, newest first.
+      let query = (sort === 'rating'
+        ? filtered.order('rating_score', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
+        : filtered.order('created_at', { ascending: false })).order('id').range(start, start + limit)
       query = ownerId ? query.eq('owner_id', ownerId) : query.eq('is_available', true)
       if (search) query = query.ilike('name', '%' + search.replace(/[\\%_]/g, '\\$&') + '%')
       if (category) query = query.eq('category', category)
@@ -61,7 +67,7 @@ function useListings(client: SupabaseClient, search: string, category: string, p
     }
     void load()
     return () => { active = false }
-  }, [client, search, category, page, limit, retry, ownerId])
+  }, [client, search, category, page, limit, retry, ownerId, sort])
 
   return result
 }
@@ -138,6 +144,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
             </span>
           </div>
           <h2 id="listing-detail-title">{item.name}</h2>
+          <StarDisplay value={item.rating_avg} count={item.rating_count} />
           <p id="listing-detail-description" className={longDescription && !expanded
             ? 'listing-detail-description clamped' : 'listing-detail-description'}>{description}</p>
           {longDescription && <button type="button" className="listing-more" aria-expanded={expanded}
@@ -146,7 +153,11 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
           <p className="student-muted">Listed <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString()}</time></p>
           <div className="listing-detail-owner">
             <Avatar client={client} userId={item.owner_id} name={owner} />
-            <div><strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong><p className="student-muted">Verified CIT student</p></div>
+            <div>
+              <strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong>
+              <p className="student-muted">Verified CIT student</p>
+              {!isOwner && <ProfileRatingLine client={client} profileId={item.owner_id} role="lender" />}
+            </div>
           </div>
           {!isOwner && !inConversation && <div className="listing-detail-request">
             {request}
@@ -181,7 +192,7 @@ export function ItemPreview({ client, studentId, itemId, onClose, other, admin }
     let active = true
     async function load() {
       const { data, error } = await client.from('items')
-        .select('id, owner_id, name, description, category, image_path, created_at, is_available')
+        .select(listingColumns)
         .eq('id', itemId).maybeSingle().overrideTypes<Listing | null, { merge: false }>()
       if (!active) return
       if (error || !data) {
@@ -370,6 +381,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
               <span className="student-pill">{item.category}</span>
             </div>
             <h3 title={item.name}>{item.name}</h3>
+            <StarDisplay value={item.rating_avg} count={item.rating_count} size="sm" />
             <p className="listing-card-description">{item.description || 'No description provided.'}</p>
             {quickRequest && requestAction(item)}
             {manage?.(item)}
@@ -396,6 +408,7 @@ export function Home({ client, firstName, studentId }: { client: SupabaseClient;
             <a className="student-primary" href="/browse">Browse items <span aria-hidden="true">↗</span></a>
             <a className="student-secondary" href="/post">Post an item</a>
             <a className="student-secondary" href="/my-listings">My listings</a>
+            <a className="student-secondary" href="/leaderboard">Leaderboard</a>
           </div>
         </div>
         <div className="student-hero-art" aria-hidden="true">
@@ -417,9 +430,10 @@ export function Home({ client, firstName, studentId }: { client: SupabaseClient;
 export function Browse({ client, studentId }: { client: SupabaseClient; studentId: string }) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
+  const [sort, setSort] = useState<SortOrder>('newest')
   const [page, setPage] = useState(0)
   const [retry, setRetry] = useState(0)
-  const result = useListings(client, search, category, page, pageSize, retry)
+  const result = useListings(client, search, category, page, pageSize, retry, undefined, sort)
 
   return (
     <>
@@ -442,6 +456,14 @@ export function Browse({ client, studentId }: { client: SupabaseClient; studentI
           <button key={option} type="button" className="student-secondary" aria-pressed={category === option}
             onClick={() => { setCategory(option); setPage(0) }}>{option || 'All categories'}</button>
         ))}
+      </div>
+      <div className="listing-sort">
+        <label htmlFor="item-sort">Sort by</label>
+        <select id="item-sort" value={sort} onChange={(event) => { setSort(event.target.value as SortOrder); setPage(0) }}>
+          <option value="newest">Newest</option>
+          <option value="rating">Top rated</option>
+        </select>
+        {sort === 'rating' && <span className="student-muted">Best-rated items first. Items with no ratings yet come last.</span>}
       </div>
       <ListingGrid client={client} studentId={studentId} result={result} quickRequest
         empty={search || category ? 'No available items match your filters.' : 'No available items yet.'}

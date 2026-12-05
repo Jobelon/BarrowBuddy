@@ -5,6 +5,7 @@ import type { ProfileDetails } from './auth'
 import { Browse, Home, MyListings, Post } from './StudentListings'
 import { BorrowRequestsPage, StudentConversations } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
+import { Leaderboard } from './Leaderboard'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { NotificationsProvider, UnreadBadge } from './notifications'
@@ -24,6 +25,7 @@ const pages = [
   { name: 'My listings', short: 'Listings', path: '/my-listings', icon: 'M20 7 12 3 4 7v10l8 4 8-4z M4 7l8 4 8-4 M12 11v10' },
   { name: 'Conversations', short: 'Chats', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
   { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
+  { name: 'Leaderboard', short: 'Ranks', path: '/leaderboard', desktopOnly: true, icon: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
 ] as const
 
@@ -120,6 +122,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         <nav className="student-nav" aria-label="Student pages">
           {pages.map((entry) => (
             <a href={entry.path} key={entry.path} aria-current={page.name === entry.name ? 'page' : undefined}
+              data-desktop-only={'desktopOnly' in entry ? true : undefined}
               aria-label={entry.path === '/inbox' && pendingRequestCount
                 ? `${entry.name}, ${pendingRequestCount} pending` : entry.name}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
@@ -156,6 +159,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/my-listings' && <MyListings client={client} studentId={user.id} />}
         {page.path === '/messages' && <StudentConversations client={client} studentId={user.id} />}
         {page.path === '/inbox' && <BorrowRequestsPage client={client} studentId={user.id} />}
+        {page.path === '/leaderboard' && <Leaderboard client={client} studentId={user.id} />}
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
           onProfileSaved={onProfileSaved} onSignOut={onSignOut} signingOut={signingOut} signOutError={signOutError} />}
       </main>

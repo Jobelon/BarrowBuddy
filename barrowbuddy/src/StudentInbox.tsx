@@ -7,6 +7,8 @@ import { RowSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { useNotifications } from './notificationContext'
 import { Avatar } from './Avatar'
+import { ProfileRatingLine, RatingPanel } from './Ratings'
+import type { RatingKind } from './Ratings'
 
 type BorrowRequest = {
   id: string
@@ -105,6 +107,11 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
   const [error, setError] = useState('')
   const [open, setOpen] = useState<BorrowRequest | null>(null)
   const [currentTime, setCurrentTime] = useState(() => Date.now())
+  // Which ratings this student has already given for the returned requests on screen. It belongs to one
+  // loaded list, so it reads as "not loaded yet" (null) whenever the list changes.
+  const [ratedFor, setRatedFor] = useState<{ source: BorrowRequest[]; kinds: Record<string, RatingKind[]> } | null>(null)
+  const [ratingRevision, setRatingRevision] = useState(0)
+  const rated = Array.isArray(result) && ratedFor?.source === result ? ratedFor.kinds : null
   const received = direction === 'received'
 
   useEffect(() => {
@@ -154,6 +161,22 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     return () => { active = false }
   }, [client, studentId, received, revision, page, view])
 
+  useEffect(() => {
+    if (!Array.isArray(result)) return
+    const ids = result.slice(0, pageSize).filter((request) => request.status === 'returned').map((request) => request.id)
+    if (!ids.length) return
+    let active = true
+    void client.from('ratings').select('request_id, kind').in('request_id', ids)
+      .overrideTypes<{ request_id: string; kind: RatingKind }[], { merge: false }>()
+      .then(({ data, error }) => {
+        if (!active || error || !data) return
+        const next: Record<string, RatingKind[]> = {}
+        for (const row of data) (next[row.request_id] ??= []).push(row.kind)
+        setRatedFor({ source: result, kinds: next })
+      }, () => {})
+    return () => { active = false }
+  }, [client, result, ratingRevision])
+
   async function updateRequest(request: BorrowRequest, action: Action, extra: ActionExtra = {}) {
     if (busy) return
     setBusy(true)
@@ -186,7 +209,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       {open && <RequestDetails request={open} received={received} client={client}
         name={names[received ? open.borrower_id : open.item?.owner_id ?? ''] ?? ''} busy={busy}
         actions={actionsFor(open, received)} onAction={(action, extra) => { setOpen(null); void updateRequest(open, action, extra) }}
-        onClose={() => setOpen(null)} />}
+        onRated={() => setRatingRevision((value) => value + 1)} onClose={() => setOpen(null)} />}
       <div className="request-toolbar">
         <div className="inbox-filters" aria-label="Request direction" role="group">
           {(['received', 'sent'] as const).map((option) => (
@@ -251,6 +274,11 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   <RequestActions request={request} actions={actions} busy={busy} onReview={() => setOpen(request)}
                     onAction={(action, extra) => void updateRequest(request, action, extra)} />
                 </div>}
+                {request.status === 'returned' && needsRating(request.id, received, rated) &&
+                  <div className="student-actions request-row-actions">
+                    <button type="button" className="student-secondary" aria-haspopup="dialog"
+                      onClick={() => setOpen(request)}>Leave a rating</button>
+                  </div>}
               </article>
             )
           })}
@@ -263,6 +291,13 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       </>}
     </div>
   )
+}
+
+/** The owner rates the borrower; the borrower rates the owner and the item. */
+function needsRating(requestId: string, received: boolean, rated: Record<string, RatingKind[]> | null) {
+  if (!rated) return false
+  const expected: RatingKind[] = received ? ['borrower'] : ['lender', 'item']
+  return expected.some((kind) => !rated[requestId]?.includes(kind))
 }
 
 function actionsFor(request: BorrowRequest, received: boolean): Action[] {
@@ -336,9 +371,10 @@ const statusNotes: Record<'received' | 'sent', Record<BorrowRequest['status'], s
   },
 }
 
-function RequestDetails({ request, received, client, name, busy, actions, onAction, onClose }: {
+function RequestDetails({ request, received, client, name, busy, actions, onAction, onRated, onClose }: {
   request: BorrowRequest; received: boolean; client: SupabaseClient; name: string
-  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void; onClose: () => void
+  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void
+  onRated: () => void; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { openChat } = useNotifications()
@@ -378,7 +414,12 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
             <h3 id="request-review-title">{received && request.status === 'pending' ? 'Review this request' : 'Request details'}</h3>
             <div className="listing-detail-owner">
               <Avatar client={client} userId={received ? request.borrower_id : item?.owner_id} name={person} />
-              <div><strong>{person}</strong><p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p></div>
+              <div>
+                <strong>{person}</strong>
+                <p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p>
+                <ProfileRatingLine client={client} profileId={received ? request.borrower_id : item?.owner_id}
+                  role={received ? 'borrower' : 'lender'} />
+              </div>
             </div>
             <dl>
               {period && <div><dt>{request.status === 'pending' ? 'Wants it' : 'Borrowing'}</dt><dd>{period}</dd></div>}
@@ -390,6 +431,8 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
               {request.returned_at && <div><dt>Returned</dt><dd>{date(request.returned_at)}</dd></div>}
             </dl>
           </section>
+          {request.status === 'returned' && <RatingPanel client={client} requestId={request.id} received={received}
+            person={person} itemName={item?.name ?? 'this item'} onRated={onRated} />}
           <div className="student-actions listing-detail-actions">
             <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
             {item && <button type="button" className="student-secondary" onClick={() => {
