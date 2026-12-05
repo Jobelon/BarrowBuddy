@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import type { ProfileDetails } from './auth'
+import { MotionButton } from './MotionButton'
 
 export function Field({ label, name, children, ...props }: ComponentPropsWithoutRef<'input'> & { label: string; name: string; children?: ReactNode }) {
   return (
@@ -54,13 +55,13 @@ export function ProfileFields({ profile }: { profile?: Partial<ProfileDetails> }
   )
 }
 
-export function SubmitButton({ children, busy }: { children: ReactNode; busy?: boolean }) {
+export function SubmitButton({ children, busy, success = false }: { children: ReactNode; busy?: boolean; success?: boolean }) {
   return (
-    <button type="submit" className="primary-button" disabled={busy}>
+    <MotionButton type="submit" className="primary-button" busy={busy} success={success} successLabel="Saved">
       {children}
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {!busy && !success && <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 10h12m-4-4 4 4-4 4" />
-      </svg>
-    </button>
+      </svg>}
+    </MotionButton>
   )
 }

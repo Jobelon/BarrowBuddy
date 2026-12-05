@@ -7,8 +7,10 @@ import { RowSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { useNotifications } from './notificationContext'
 import { Avatar } from './Avatar'
+import { StarRating } from './Rating'
+import { MotionButton } from './MotionButton'
+import type { RatingSummary } from './Rating'
 import { ProfileRatingLine, RatingPanel } from './Ratings'
-import type { RatingKind } from './Ratings'
 
 type BorrowRequest = {
   id: string
@@ -102,16 +104,15 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
   const [result, setResult] = useState<BorrowRequest[] | 'loading' | 'error'>('loading')
   const [names, setNames] = useState<Record<string, string>>({})
   const [pictures, setPictures] = useState<Record<string, string>>({})
+  const [ratings, setRatings] = useState<Record<string, RatingSummary>>({})
+  const [reviewedIds, setReviewedIds] = useState<Set<string> | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [reviewError, setReviewError] = useState('')
   const [open, setOpen] = useState<BorrowRequest | null>(null)
+  const [ratingPrompt, setRatingPrompt] = useState<BorrowRequest | null>(null)
   const [currentTime, setCurrentTime] = useState(() => Date.now())
-  // Which ratings this student has already given for the returned requests on screen. It belongs to one
-  // loaded list, so it reads as "not loaded yet" (null) whenever the list changes.
-  const [ratedFor, setRatedFor] = useState<{ source: BorrowRequest[]; kinds: Record<string, RatingKind[]> } | null>(null)
-  const [ratingRevision, setRatingRevision] = useState(0)
-  const rated = Array.isArray(result) && ratedFor?.source === result ? ratedFor.kinds : null
   const received = direction === 'received'
 
   useEffect(() => {
@@ -123,6 +124,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     let active = true
     async function load() {
       setResult('loading')
+      if (received) setReviewedIds(null)
       const start = page * pageSize
       let query = client.from('borrow_requests').select('id, item_id, borrower_id, created_at, accepted_at, returned_at, due_at, requested_start_at, requested_end_at, meetup_spot, borrower_note, status, item:items(name, owner_id, description, category, image_path, is_available)')
         .order('created_at', { ascending: false }).order('id').range(start, start + pageSize)
@@ -142,16 +144,24 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
         ids.delete(undefined)
         const results = await Promise.allSettled([...ids].map(async (id) => {
           const { data: name } = await client.rpc('get_profile_name', { p_profile_id: id })
-          return [id, name] as const
+          const rating = received ? await client.rpc('get_borrower_rating', { p_borrower_id: id }) : null
+          return [id, name, rating?.data?.[0]] as const
         }))
         if (active) {
           const resolved: Record<string, string> = {}
+          const resolvedRatings: Record<string, RatingSummary> = {}
           for (const lookup of results) {
             if (lookup.status !== 'fulfilled') continue
-            const [id, name] = lookup.value
+            const [id, name, rating] = lookup.value
             if (id && typeof name === 'string') resolved[id] = name
+            if (id && rating) resolvedRatings[id] = rating
           }
           setNames(resolved)
+          setRatings(resolvedRatings)
+        }
+        if (received) {
+          const { data: reviewed } = await client.rpc('get_my_reviewed_request_ids')
+          if (active && Array.isArray(reviewed)) setReviewedIds(new Set(reviewed.map((row) => row.request_id)))
         }
       } catch {
         if (active) setResult('error')
@@ -160,22 +170,6 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     void load()
     return () => { active = false }
   }, [client, studentId, received, revision, page, view])
-
-  useEffect(() => {
-    if (!Array.isArray(result)) return
-    const ids = result.slice(0, pageSize).filter((request) => request.status === 'returned').map((request) => request.id)
-    if (!ids.length) return
-    let active = true
-    void client.from('ratings').select('request_id, kind').in('request_id', ids)
-      .overrideTypes<{ request_id: string; kind: RatingKind }[], { merge: false }>()
-      .then(({ data, error }) => {
-        if (!active || error || !data) return
-        const next: Record<string, RatingKind[]> = {}
-        for (const row of data) (next[row.request_id] ??= []).push(row.kind)
-        setRatedFor({ source: result, kinds: next })
-      }, () => {})
-    return () => { active = false }
-  }, [client, result, ratingRevision])
 
   async function updateRequest(request: BorrowRequest, action: Action, extra: ActionExtra = {}) {
     if (busy) return
@@ -188,6 +182,12 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
         : await client.rpc('update_borrow_request', { p_request_id: request.id, p_action: action })
       if (error) throw error
       window.dispatchEvent(new Event('borrow-requests-changed'))
+      if (action === 'return') {
+        setReviewError('')
+        setRatingPrompt(request)
+        setMessage('Item marked returned. You can rate the borrower now or later.')
+        return
+      }
       const notice = noticeFor(request, action, extra)
       if (!notice) { setMessage('Request updated.'); return }
       const { error: noticeError } = await client.rpc('send_listing_message', {
@@ -204,12 +204,45 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
     }
   }
 
+  async function submitReview(request: BorrowRequest, stars: number, comment: string) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setReviewError('')
+    setMessage('')
+    try {
+      const { error } = await client.rpc('submit_borrower_review', {
+        p_request_id: request.id, p_stars: stars, p_comment: comment,
+      })
+      if (error) throw error
+      setReviewedIds((ids) => new Set([...(ids ?? []), request.id]))
+      setOpen(null)
+      setRatingPrompt(null)
+      setMessage('Your rating was sent. Only the borrower can read your comment.')
+      setRevision((value) => value + 1)
+    } catch {
+      setReviewError('Couldn’t send this rating. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div>
+      {ratingPrompt && <ReturnRatingDialog request={ratingPrompt}
+        borrowerName={names[ratingPrompt.borrower_id] ?? 'the borrower'} busy={busy} error={reviewError}
+        onReview={(stars, comment) => void submitReview(ratingPrompt, stars, comment)}
+        onClose={() => { setRatingPrompt(null); setReviewError('') }} />}
       {open && <RequestDetails request={open} received={received} client={client}
         name={names[received ? open.borrower_id : open.item?.owner_id ?? ''] ?? ''} busy={busy}
-        actions={actionsFor(open, received)} onAction={(action, extra) => { setOpen(null); void updateRequest(open, action, extra) }}
-        onRated={() => setRatingRevision((value) => value + 1)} onClose={() => setOpen(null)} />}
+        rating={received ? ratings[open.borrower_id] : undefined}
+        canReview={received && open.status === 'returned' && reviewedIds !== null && !reviewedIds.has(open.id)}
+        reviewError={reviewError}
+        onReview={(stars, comment) => void submitReview(open, stars, comment)}
+        actions={actionsFor(open, received)} onAction={(action, extra) => {
+          void updateRequest(open, action, extra).finally(() => setOpen(null))
+        }}
+        onClose={() => { setOpen(null); setReviewError('') }} />}
       <div className="request-toolbar">
         <div className="inbox-filters" aria-label="Request direction" role="group">
           {(['received', 'sent'] as const).map((option) => (
@@ -245,6 +278,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
             const otherStudent = received ? request.borrower_id : request.item?.owner_id
             const name = otherStudent && names[otherStudent]
             const actions = actionsFor(request, received)
+            const canReview = received && request.status === 'returned' && reviewedIds !== null && !reviewedIds.has(request.id)
             const overdue = request.status === 'accepted' && request.due_at && new Date(request.due_at).getTime() < currentTime
             return (
               <article className={`student-panel request-row${request.status === 'pending' && received ? ' needs-action' : ''}`} key={request.id}>
@@ -252,7 +286,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   <ListingPicture key={request.item?.image_path ?? 'none'}
                     url={request.item?.image_path ? pictures[request.item.image_path] : undefined} name="" />
                 </span>
-                <button type="button" className="request-open" aria-haspopup="dialog" onClick={() => setOpen(request)}>
+                <button type="button" className="request-open" aria-haspopup="dialog" onClick={() => { setReviewError(''); setOpen(request) }}>
                   <span className="request-title">
                     <h2>{request.item?.name ?? 'Borrow request'}</h2>
                     <span className="student-pill" data-status={overdue ? 'declined' : request.status}>
@@ -261,6 +295,9 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   <span className="request-person">
                     {name ? `${received ? 'From' : 'To'} ${name} · ` : ''}Requested {shortDate(request.created_at)}
                   </span>
+                  {received && ratings[request.borrower_id] && <StarRating
+                    rating={ratings[request.borrower_id].average_stars === null ? null : Number(ratings[request.borrower_id].average_stars)}
+                    count={ratings[request.borrower_id].review_count} />}
                   {request.status === 'accepted' && request.due_at
                     ? <span className={overdue ? 'request-deadline overdue' : 'request-deadline'}>Return by {dueDate(request.due_at)}</span>
                     : request.status === 'returned' && request.returned_at
@@ -270,15 +307,14 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                   {request.meetup_spot && request.status !== 'returned' &&
                     <span className="request-deadline request-meetup">Meetup: {request.meetup_spot}</span>}
                 </button>
-                {actions.length > 0 && <div className="student-actions request-row-actions">
-                  <RequestActions request={request} actions={actions} busy={busy} onReview={() => setOpen(request)}
+                {(actions.length > 0 || canReview || (!received && request.status === 'returned')) && <div className="student-actions request-row-actions">
+                  <RequestActions request={request} actions={actions} busy={busy} onReview={() => { setReviewError(''); setOpen(request) }}
                     onAction={(action, extra) => void updateRequest(request, action, extra)} />
+                  {canReview && <button type="button" className="student-primary" disabled={busy}
+                    onClick={() => { setReviewError(''); setOpen(request) }}>Rate borrower</button>}
+                  {!received && request.status === 'returned' && <button type="button" className="student-secondary"
+                    aria-haspopup="dialog" onClick={() => setOpen(request)}>Rate lender and item</button>}
                 </div>}
-                {request.status === 'returned' && needsRating(request.id, received, rated) &&
-                  <div className="student-actions request-row-actions">
-                    <button type="button" className="student-secondary" aria-haspopup="dialog"
-                      onClick={() => setOpen(request)}>Leave a rating</button>
-                  </div>}
               </article>
             )
           })}
@@ -291,13 +327,6 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       </>}
     </div>
   )
-}
-
-/** The owner rates the borrower; the borrower rates the owner and the item. */
-function needsRating(requestId: string, received: boolean, rated: Record<string, RatingKind[]> | null) {
-  if (!rated) return false
-  const expected: RatingKind[] = received ? ['borrower'] : ['lender', 'item']
-  return expected.some((kind) => !rated[requestId]?.includes(kind))
 }
 
 function actionsFor(request: BorrowRequest, received: boolean): Action[] {
@@ -327,19 +356,27 @@ function RequestActions({ request, actions, busy, onAction, onReview }: {
   /** In the list, approving first opens the full request so the owner reviews it. */
   onReview?: () => void
 }) {
+  const [pendingAction, setPendingAction] = useState<Action | null>(null)
+  const act = (action: Action, extra?: ActionExtra) => {
+    setPendingAction(action)
+    onAction(action, extra)
+  }
   return <>{actions.map((action) => action === 'accept' && onReview
     ? <button key={action} type="button" className="student-primary" disabled={busy} aria-haspopup="dialog"
       onClick={onReview}>Review request</button>
     : action === 'accept'
-    ? <AcceptRequestForm key={action} request={request} busy={busy} onAccept={(dueAt) => onAction('accept', { dueAt })} />
+    ? <AcceptRequestForm key={action} request={request} busy={busy} loading={pendingAction === 'accept'}
+      onAccept={(dueAt) => act('accept', { dueAt })} />
     : action === 'decline'
-      ? <DeclineRequestForm key={action} busy={busy} onDecline={(note) => onAction('decline', { note })} />
-      : <button key={action} type="button" disabled={busy}
+      ? <DeclineRequestForm key={action} busy={busy} loading={pendingAction === 'decline'}
+        onDecline={(note) => act('decline', { note })} />
+      : <MotionButton key={action} type="button" busy={busy && pendingAction === action} disabled={busy}
+        busyLabel="Updating…"
         className={action === 'return' ? 'student-primary' : 'student-secondary'}
-        onClick={() => onAction(action)}>{actionLabels[action]}</button>)}</>
+        onClick={() => act(action)}>{actionLabels[action]}</MotionButton>)}</>
 }
 
-function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (note: string) => void }) {
+function DeclineRequestForm({ busy, loading, onDecline }: { busy: boolean; loading: boolean; onDecline: (note: string) => void }) {
   const [open, setOpen] = useState(false)
   if (!open) return <button type="button" className="student-secondary is-danger" disabled={busy}
     aria-expanded={false} onClick={() => setOpen(true)}>{actionLabels.decline}</button>
@@ -351,7 +388,8 @@ function DeclineRequestForm({ busy, onDecline }: { busy: boolean; onDecline: (no
       <textarea name="note" rows={2} maxLength={500} autoFocus disabled={busy}
         placeholder="e.g. Sorry, I need it that week. Try again next month!" /></label>
     <div className="student-actions">
-      <button type="submit" className="student-danger" disabled={busy}>Decline request</button>
+      <MotionButton type="submit" className="student-danger" busy={busy && loading} disabled={busy}
+        busyLabel="Declining…">Decline request</MotionButton>
       <button type="button" className="student-secondary" disabled={busy} onClick={() => setOpen(false)}>Keep it</button>
     </div>
   </form>
@@ -371,10 +409,10 @@ const statusNotes: Record<'received' | 'sent', Record<BorrowRequest['status'], s
   },
 }
 
-function RequestDetails({ request, received, client, name, busy, actions, onAction, onRated, onClose }: {
+function RequestDetails({ request, received, client, name, busy, actions, rating, canReview, reviewError, onReview, onAction, onClose }: {
   request: BorrowRequest; received: boolean; client: SupabaseClient; name: string
-  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void
-  onRated: () => void; onClose: () => void
+  busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void; onClose: () => void
+  rating?: RatingSummary; canReview: boolean; reviewError: string; onReview: (stars: number, comment: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { openChat } = useNotifications()
@@ -397,9 +435,10 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
 
   return (
     <dialog ref={dialog} className="listing-dialog" aria-labelledby="request-detail-title" onClose={onClose}
-      onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+      onCancel={(event) => { if (busy) event.preventDefault() }}
+      onClick={(event) => { if (!busy && event.target === event.currentTarget) dialog.current?.close() }}>
       <div className="listing-dialog-inner">
-        <button className="listing-dialog-close" type="button" aria-label="Close request details"
+        <button className="listing-dialog-close" type="button" aria-label="Close request details" disabled={busy}
           onClick={() => dialog.current?.close()}>×</button>
         <ListingPicture key={imageUrl} url={imageUrl} name={item?.name ?? 'Item'} />
         <div className="listing-detail">
@@ -414,11 +453,9 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
             <h3 id="request-review-title">{received && request.status === 'pending' ? 'Review this request' : 'Request details'}</h3>
             <div className="listing-detail-owner">
               <Avatar client={client} userId={received ? request.borrower_id : item?.owner_id} name={person} />
-              <div>
-                <strong>{person}</strong>
-                <p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p>
-                <ProfileRatingLine client={client} profileId={received ? request.borrower_id : item?.owner_id}
-                  role={received ? 'borrower' : 'lender'} />
+              <div><strong>{person}</strong><p className="student-muted">{received ? 'Wants to borrow your item' : 'Owner'} · Verified CIT student</p>
+                {received && rating && <StarRating rating={rating.average_stars === null ? null : Number(rating.average_stars)} count={rating.review_count} />}
+                {!received && <ProfileRatingLine client={client} profileId={item?.owner_id} />}
               </div>
             </div>
             <dl>
@@ -431,8 +468,6 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
               {request.returned_at && <div><dt>Returned</dt><dd>{date(request.returned_at)}</dd></div>}
             </dl>
           </section>
-          {request.status === 'returned' && <RatingPanel client={client} requestId={request.id} received={received}
-            person={person} itemName={item?.name ?? 'this item'} onRated={onRated} />}
           <div className="student-actions listing-detail-actions">
             <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
             {item && <button type="button" className="student-secondary" onClick={() => {
@@ -444,6 +479,9 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
               dialog.current?.close()
             }}>Message {person.split(/\s+/)[0]}</button>}
           </div>
+          {canReview && <BorrowerReviewForm busy={busy} error={reviewError} onSubmit={onReview} />}
+          {!received && request.status === 'returned' && <RatingPanel key={request.id}
+            client={client} requestId={request.id} person={person} itemName={item?.name ?? 'this item'} />}
           <div className="listing-detail-report">
             <ReportButton client={client} itemId={received ? undefined : request.item_id}
               userId={received ? request.borrower_id : item?.owner_id} subject={person} />
@@ -452,6 +490,51 @@ function RequestDetails({ request, received, client, name, busy, actions, onActi
       </div>
     </dialog>
   )
+}
+
+function ReturnRatingDialog({ request, borrowerName, busy, error, onReview, onClose }: {
+  request: BorrowRequest; borrowerName: string; busy: boolean; error: string
+  onReview: (stars: number, comment: string) => void; onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  return <dialog ref={dialog} className="listing-dialog return-rating-dialog" aria-labelledby="return-rating-title"
+    onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault() }}
+    onClick={(event) => { if (!busy && event.target === event.currentTarget) dialog.current?.close() }}>
+    <div className="return-rating-content">
+      <h2 id="return-rating-title">Item returned</h2>
+      <p>How was your experience lending {request.item?.name ?? 'this item'} to {borrowerName}?</p>
+      <BorrowerReviewForm busy={busy} error={error} onSubmit={onReview} />
+      <button type="button" className="student-secondary" disabled={busy}
+        onClick={() => dialog.current?.close()}>Not now</button>
+    </div>
+  </dialog>
+}
+
+function BorrowerReviewForm({ busy, error, onSubmit }: {
+  busy: boolean; error: string; onSubmit: (stars: number, comment: string) => void
+}) {
+  return <form className="borrower-review-form" onSubmit={(event) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    onSubmit(Number(form.get('stars')), String(form.get('comment') ?? '').trim())
+  }}>
+    <h3>Rate this borrower</h3>
+    <p className="student-muted">Your star rating is visible to other students. Only the borrower can read your comment.</p>
+    <fieldset className="review-stars">
+      <legend>Star rating</legend>
+      {[1, 2, 3, 4, 5].map((stars) => <label key={stars}>
+        <input type="radio" name="stars" value={stars} required disabled={busy} />
+        <span aria-hidden="true">★</span><span className="visually-hidden">{stars} {stars === 1 ? 'star' : 'stars'}</span>
+      </label>)}
+    </fieldset>
+    <label className="review-comment">Private comment <span className="student-muted">(optional)</span>
+      <textarea name="comment" rows={3} maxLength={1000} disabled={busy}
+        placeholder="Share feedback with the borrower." /></label>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <MotionButton type="submit" className="student-primary" busy={busy} busyLabel="Sending…">Send rating</MotionButton>
+  </form>
 }
 
 function localDateTimeInput(date: Date) {
@@ -468,8 +551,8 @@ function suggestedDeadline(request: BorrowRequest) {
   return fallback
 }
 
-function AcceptRequestForm({ request, busy, onAccept }: {
-  request: BorrowRequest; busy: boolean; onAccept: (dueAt: string) => void
+function AcceptRequestForm({ request, busy, loading, onAccept }: {
+  request: BorrowRequest; busy: boolean; loading: boolean; onAccept: (dueAt: string) => void
 }) {
   const [error, setError] = useState('')
   const [limits] = useState(() => ({
@@ -496,7 +579,8 @@ function AcceptRequestForm({ request, busy, onAccept }: {
       ? '(the borrower’s proposed date)' : '(suggested: one week)'}</span></span>
       <input name="due_at" type="datetime-local" required disabled={busy} defaultValue={limits.suggested}
         min={limits.min} max={limits.max} /></label>
-    <button type="submit" className="student-primary" disabled={busy}>Approve request</button>
+    <MotionButton type="submit" className="student-primary" busy={busy && loading} disabled={busy}
+      busyLabel="Approving…">Approve request</MotionButton>
     {error && <p className="form-error" role="alert">{error}</p>}
   </form>
 }

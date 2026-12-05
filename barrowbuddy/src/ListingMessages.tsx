@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MotionButton } from './MotionButton'
 import { threadKey, useNotifications } from './notificationContext'
 import { MessageSkeleton, RowSkeleton } from './Skeleton'
 import { searchConversations, useDebounced } from './conversationSearch'
@@ -157,11 +158,12 @@ export function MessageThread({ client, studentId, itemId, borrowerId }: {
             event.preventDefault()
             event.currentTarget.form?.requestSubmit()
           }} />
-        <button className="student-primary" type="submit" disabled={busy || !body.trim()} aria-label="Send message">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <MotionButton className="student-primary" type="submit" busy={busy} disabled={!body.trim()}
+          aria-label={busy ? 'Sending message' : 'Send message'}>
+          {!busy && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
             <path d="m3 11 18-8-7 18-3-8-8-2Zm8 2L21 3" />
-          </svg>
-        </button>
+          </svg>}
+        </MotionButton>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
     </section>

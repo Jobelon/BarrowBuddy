@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { Avatar } from './Avatar'
 import { RowSkeleton } from './Skeleton'
 import { StarDisplay } from './Stars'
+import { ratingsChanged } from './Ratings'
 
 type Board = 'lender' | 'borrower'
 type Entry = { profile_id: string; full_name: string; rating_avg: number; rating_count: number; rank: number }
@@ -39,10 +40,10 @@ export function Leaderboard({ client, studentId }: { client: SupabaseClient; stu
     }
     void load()
     const refresh = () => { void load() }
-    window.addEventListener('ratings-changed', refresh)
+    window.addEventListener(ratingsChanged, refresh)
     return () => {
       active = false
-      window.removeEventListener('ratings-changed', refresh)
+      window.removeEventListener(ratingsChanged, refresh)
     }
   }, [client, board, retry])
 
@@ -60,7 +61,7 @@ export function Leaderboard({ client, studentId }: { client: SupabaseClient; stu
         ))}
       </div>
       <p className="student-muted leaderboard-note">
-        {boards[board].blurb} Rankings weigh the average and the number of ratings, so one 5-star rating won’t beat a long record of good ones.
+        {boards[board].blurb} Scores based on fewer ratings are weighted closer to 3.5 stars.
       </p>
 
       {result === 'loading' && <RowSkeleton label="Loading the leaderboard…" count={5} />}
@@ -73,7 +74,7 @@ export function Leaderboard({ client, studentId }: { client: SupabaseClient; stu
         <ol className="leaderboard" aria-label={boards[board].label}>
           {result.map((entry, index) => {
             const me = entry.profile_id === studentId
-            const detached = entry.rank > limit && index > 0
+            const detached = index === limit && entry.rank > result[index - 1].rank + 1
             return (
               <li key={entry.profile_id} className="leaderboard-item">
                 {detached && <span className="leaderboard-gap" aria-hidden="true">⋮</span>}

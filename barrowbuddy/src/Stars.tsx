@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { KeyboardEvent, PointerEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 
 const starPath = 'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z'
 
@@ -52,17 +52,17 @@ export function StarInput({ value, onChange, label, disabled = false }: {
   const box = useRef<HTMLSpanElement>(null)
   const [hover, setHover] = useState(0)
 
-  function valueAt(event: PointerEvent<HTMLElement>) {
+  function valueAt(clientX: number) {
     const rect = box.current?.getBoundingClientRect()
     if (!rect || !rect.width) return 0
-    return Math.min(5, Math.max(0.5, Math.ceil(((event.clientX - rect.left) / rect.width) * 10) / 2))
+    return Math.min(5, Math.max(0.5, Math.ceil(((clientX - rect.left) / rect.width) * 10) / 2))
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
     if (disabled) return
     let next: number | null = null
     if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = Math.min(5, (value || 0) + 0.5)
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(0.5, (value || 1) - 0.5)
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(0, value - 0.5)
     else if (event.key === 'Home') next = 0.5
     else if (event.key === 'End') next = 5
     else if (/^[1-5]$/.test(event.key)) next = Number(event.key)
@@ -75,15 +75,15 @@ export function StarInput({ value, onChange, label, disabled = false }: {
   return (
     <span className="star-input-wrap">
       <span ref={box} className="star-input" role="slider" tabIndex={disabled ? -1 : 0} aria-label={label}
-        aria-valuemin={0.5} aria-valuemax={5} aria-valuenow={value || undefined}
+        aria-valuemin={0} aria-valuemax={5} aria-valuenow={value}
         aria-valuetext={value ? `${value} out of 5 stars` : 'Not rated yet'} aria-disabled={disabled || undefined}
         data-disabled={disabled || undefined}
         onKeyDown={onKeyDown}
-        onPointerMove={(event) => { if (!disabled && event.pointerType === 'mouse') setHover(valueAt(event)) }}
+        onPointerMove={(event) => { if (!disabled && event.pointerType === 'mouse') setHover(valueAt(event.clientX)) }}
         onPointerLeave={() => setHover(0)}
         onClick={(event) => {
           if (disabled) return
-          const picked = valueAt(event as unknown as PointerEvent<HTMLElement>)
+          const picked = valueAt(event.clientX)
           if (picked) onChange(picked)
         }}>
         <StarRow filled={shown} />

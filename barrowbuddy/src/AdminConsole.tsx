@@ -6,6 +6,7 @@ import { AdminAccounts, AdminListings } from './AdminAccounts'
 import { AdminReports } from './Reports'
 import { Avatar } from './Avatar'
 import { DarkModeToggle } from './DarkModeToggle'
+import { SignOutButton } from './SignOutButton'
 import { RowSkeleton } from './Skeleton'
 import { adminErrorMessage, formatDate, relativeDays } from './adminShared'
 import './StudentArea.css'
@@ -38,7 +39,8 @@ type AuditEntry = {
 }
 
 const actionLabels: Record<string, string> = {
-  suspend_account: 'Suspended account', restore_account: 'Restored account',
+  suspend_account: 'Deactivated account', restore_account: 'Reactivated account',
+  warn_account: 'Warned student',
   grant_admin: 'Made administrator', revoke_admin: 'Removed administrator',
   remove_listing: 'Removed listing', resolved_report: 'Resolved report', dismissed_report: 'Dismissed report',
   reopen_report: 'Reopened report', resolve_report_remove_listing: 'Resolved report and removed listing',
@@ -87,7 +89,7 @@ function AdminOverview({ client, firstName }: { client: SupabaseClient; firstNam
 
   const cards = typeof stats === 'object' ? [
     { label: 'Active students', value: stats.students, note: `${stats.new_this_week} new this week`, href: '/admin/accounts' },
-    { label: 'Suspended', value: stats.suspended, note: `${stats.admins} ${Number(stats.admins) === 1 ? 'administrator' : 'administrators'}`, href: '/admin/accounts', alert: Number(stats.suspended) > 0 },
+    { label: 'Deactivated', value: stats.suspended, note: `${stats.admins} ${Number(stats.admins) === 1 ? 'administrator' : 'administrators'}`, href: '/admin/accounts', alert: Number(stats.suspended) > 0 },
     { label: 'Active listings', value: stats.active_listings, note: `${stats.pending_requests} pending requests`, href: '/admin/listings' },
     { label: 'On loan', value: stats.on_loan, note: `${stats.overdue} overdue`, href: '/admin', alert: Number(stats.overdue) > 0 },
     { label: 'Open reports', value: stats.open_reports, note: Number(stats.open_reports) ? 'Waiting for review' : 'All caught up', href: '/admin/reports', alert: Number(stats.open_reports) > 0 },
@@ -150,14 +152,6 @@ function AdminActivity({ client }: { client: SupabaseClient }) {
   </>
 }
 
-function SignOutButton({ busy, onSignOut }: { busy: boolean; onSignOut: () => void }) {
-  return <button type="button" className="student-notification admin-signout" aria-label="Sign out" title="Sign out"
-    disabled={busy} onClick={onSignOut}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-      strokeLinejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 17l-5-5 5-5 M5 12h11" /></svg>
-  </button>
-}
-
 type AdminConsoleProps = {
   client: SupabaseClient
   user: User
@@ -170,7 +164,27 @@ type AdminConsoleProps = {
 /** The system administrator's workspace: accounts, listings, reports, and the audit log. No borrowing. */
 export function AdminConsole({ client, user, profile, signingOut, signOutError, onSignOut }: AdminConsoleProps) {
   const [page, setPage] = useState(currentAdminPage)
+  const [openReportCount, setOpenReportCount] = useState(0)
   const firstName = profile.full_name.split(/\s+/)[0]
+
+  useEffect(() => {
+    let active = true
+    async function loadReports() {
+      const { count, error } = await client.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'open')
+      if (active && !error) setOpenReportCount(count ?? 0)
+    }
+    const refresh = () => { void loadReports().catch(() => {}) }
+    refresh()
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('admin-reports-changed', refresh)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('admin-reports-changed', refresh)
+    }
+  }, [client])
 
   useEffect(() => {
     if (window.location.pathname !== currentAdminPage().path) {
@@ -205,11 +219,14 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
       </a>
       <nav className="student-nav" aria-label="Admin pages">
         {pages.map((entry) => <a href={entry.path} key={entry.path} aria-current={page.path === entry.path ? 'page' : undefined}
-          aria-label={entry.name}>
+          aria-label={entry.path === '/admin/reports' && openReportCount
+            ? `${entry.name}, ${openReportCount} open` : entry.name}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={entry.icon} /></svg>
           <span className="nav-label" aria-hidden="true">{entry.name}</span>
           <span className="nav-label-short" aria-hidden="true">{'short' in entry ? entry.short : entry.name}</span>
+          {entry.path === '/admin/reports' && openReportCount > 0 && <span className="unread-badge" aria-hidden="true">
+            {openReportCount > 99 ? '99+' : openReportCount}</span>}
         </a>)}
       </nav>
       <div className="student-account-tools">

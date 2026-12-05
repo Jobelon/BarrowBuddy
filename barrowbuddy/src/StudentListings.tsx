@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, MouseEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Field, SubmitButton } from './AuthFields'
 import { ListingSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { Avatar } from './Avatar'
+import { MotionButton } from './MotionButton'
 import { ProfileRatingLine } from './Ratings'
 import { StarDisplay } from './Stars'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
   category: string; image_path: string | null; created_at: string; imageUrl?: string
-  is_available: boolean; rating_avg: number | null; rating_count: number
+  is_available: boolean; rating_avg?: number | null; rating_count?: number
 }
-type ListingResult = { items: Listing[]; more: boolean } | 'loading' | 'error'
+type ListingResult = { items: Listing[]; more: boolean; ratingsUnavailable: boolean } | 'loading' | 'error'
 type SortOrder = 'newest' | 'rating'
-const listingColumns = 'id, owner_id, name, description, category, image_path, created_at, is_available, rating_avg, rating_count'
+const listingColumns = 'id, owner_id, name, description, category, image_path, created_at, is_available'
+const ratedListingColumns = listingColumns + ', rating_avg, rating_count'
 const pageSize = 12
 const categories = ['Electronics', 'Books & Notes', 'School Supplies', 'Tools & Equipment', 'Sports & Recreation', 'Other']
 export const pictureBucket = 'listing-pictures'
@@ -34,16 +36,20 @@ function useListings(client: SupabaseClient, search: string, category: string, p
     async function load() {
       setResult('loading')
       const start = page * limit
-      const filtered = client.from('items').select(listingColumns).is('archived_at', null)
-      // "Top rated" lists rated items first by their smoothed score; unrated items follow, newest first.
-      let query = (sort === 'rating'
-        ? filtered.order('rating_score', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
-        : filtered.order('created_at', { ascending: false })).order('id').range(start, start + limit)
-      query = ownerId ? query.eq('owner_id', ownerId) : query.eq('is_available', true)
-      if (search) query = query.ilike('name', '%' + search.replace(/[\\%_]/g, '\\$&') + '%')
-      if (category) query = query.eq('category', category)
+      function fetchPage(columns: string, order: SortOrder) {
+        let query = client.from('items').select(columns).is('archived_at', null)
+        if (order === 'rating') query = query.order('rating_score', { ascending: false, nullsFirst: false })
+        query = ownerId ? query.eq('owner_id', ownerId) : query.eq('is_available', true)
+        if (search) query = query.ilike('name', '%' + search.replace(/[\\%_]/g, '\\$&') + '%')
+        if (category) query = query.eq('category', category)
+        return query.order('created_at', { ascending: false }).order('id')
+          .range(start, start + limit).overrideTypes<Listing[], { merge: false }>()
+      }
       try {
-        const { data, error } = await query.overrideTypes<Listing[], { merge: false }>()
+        const rated = await fetchPage(ratedListingColumns, sort)
+        // Keep listings usable if the frontend deploys before the ratings migration.
+        const ratingsUnavailable = rated.error?.code === '42703'
+        const { data, error } = ratingsUnavailable ? await fetchPage(listingColumns, 'newest') : rated
         if (!active) return
         if (error || !data) {
           setResult('error')
@@ -51,7 +57,7 @@ function useListings(client: SupabaseClient, search: string, category: string, p
         }
         const items = data.slice(0, limit)
         const more = data.length > limit
-        setResult({ items, more })
+        setResult({ items, more, ratingsUnavailable })
         const paths = items.flatMap((item) => item.image_path ? [item.image_path] : [])
         if (!paths.length) return
         const signed = await client.storage.from(pictureBucket).createSignedUrls(paths, 3600).catch(() => null)
@@ -60,7 +66,7 @@ function useListings(client: SupabaseClient, search: string, category: string, p
         const urls = new Map(images.map((image) => [image.path, image.signedUrl]))
         setResult({ items: items.map((item) => ({
           ...item, imageUrl: item.image_path ? urls.get(item.image_path) ?? undefined : undefined,
-        })), more })
+        })), more, ratingsUnavailable })
       } catch {
         if (active) setResult('error')
       }
@@ -110,8 +116,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
     return () => { active = false }
   }, [client, item.owner_id])
 
-  async function startConversation(event: MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault()
+  async function startConversation() {
     if (startingConversation) return
     setStartingConversation(true)
     setConversationError('')
@@ -144,7 +149,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
             </span>
           </div>
           <h2 id="listing-detail-title">{item.name}</h2>
-          <StarDisplay value={item.rating_avg} count={item.rating_count} />
+          {item.rating_count !== undefined && <StarDisplay value={item.rating_avg} count={item.rating_count} />}
           <p id="listing-detail-description" className={longDescription && !expanded
             ? 'listing-detail-description clamped' : 'listing-detail-description'}>{description}</p>
           {longDescription && <button type="button" className="listing-more" aria-expanded={expanded}
@@ -156,15 +161,15 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
             <div>
               <strong>{isOwner ? 'Your listing' : owner || 'CIT student'}</strong>
               <p className="student-muted">Verified CIT student</p>
-              {!isOwner && <ProfileRatingLine client={client} profileId={item.owner_id} role="lender" />}
+              {!isOwner && <ProfileRatingLine client={client} profileId={item.owner_id} />}
             </div>
           </div>
           {!isOwner && !inConversation && <div className="listing-detail-request">
             {request}
-            <a className="student-secondary" href={`/messages?item_id=${encodeURIComponent(item.id)}`}
-              aria-disabled={startingConversation} onClick={(event) => void startConversation(event)}>
-              {startingConversation ? 'Opening conversation…' : 'Message the owner'}
-            </a>
+            <MotionButton type="button" className="student-secondary" busy={startingConversation}
+              busyLabel="Opening conversation…" onClick={() => void startConversation()}>
+              Message the owner
+            </MotionButton>
             {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
           </div>}
           {!admin && <div className="listing-detail-report">
@@ -191,9 +196,10 @@ export function ItemPreview({ client, studentId, itemId, onClose, other, admin }
   useEffect(() => {
     let active = true
     async function load() {
-      const { data, error } = await client.from('items')
-        .select(listingColumns)
+      const fetchItem = (columns: string) => client.from('items').select(columns)
         .eq('id', itemId).maybeSingle().overrideTypes<Listing | null, { merge: false }>()
+      const rated = await fetchItem(ratedListingColumns)
+      const { data, error } = rated.error?.code === '42703' ? await fetchItem(listingColumns) : rated
       if (!active) return
       if (error || !data) {
         setItem('error')
@@ -243,8 +249,8 @@ function BorrowReview({ item, draft, sending, onEdit, onSend }: {
     </dl>
     <p className="student-muted">The owner will see these details and can approve or decline. Please return the item in the same condition by the return date.</p>
     <div className="student-actions">
-      <button type="button" className="student-primary" disabled={sending} onClick={onSend}>
-        {sending ? 'Sending…' : 'Send borrow request'}</button>
+      <MotionButton type="button" className="student-primary" busy={sending} busyLabel="Sending request…"
+        onClick={onSend}>Send borrow request</MotionButton>
       <button type="button" className="student-secondary" disabled={sending} onClick={onEdit}>Edit details</button>
     </div>
   </section>
@@ -381,7 +387,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
               <span className="student-pill">{item.category}</span>
             </div>
             <h3 title={item.name}>{item.name}</h3>
-            <StarDisplay value={item.rating_avg} count={item.rating_count} size="sm" />
+            {item.rating_count !== undefined && <StarDisplay value={item.rating_avg} count={item.rating_count} size="sm" />}
             <p className="listing-card-description">{item.description || 'No description provided.'}</p>
             {quickRequest && requestAction(item)}
             {manage?.(item)}
@@ -408,7 +414,7 @@ export function Home({ client, firstName, studentId }: { client: SupabaseClient;
             <a className="student-primary" href="/browse">Browse items <span aria-hidden="true">↗</span></a>
             <a className="student-secondary" href="/post">Post an item</a>
             <a className="student-secondary" href="/my-listings">My listings</a>
-            <a className="student-secondary" href="/leaderboard">Leaderboard</a>
+            <a className="student-secondary" href="/leaderboard">Leaderboards</a>
           </div>
         </div>
         <div className="student-hero-art" aria-hidden="true">
@@ -463,7 +469,8 @@ export function Browse({ client, studentId }: { client: SupabaseClient; studentI
           <option value="newest">Newest</option>
           <option value="rating">Top rated</option>
         </select>
-        {sort === 'rating' && <span className="student-muted">Best-rated items first. Items with no ratings yet come last.</span>}
+        {sort === 'rating' && typeof result === 'object' && result.ratingsUnavailable &&
+          <span className="student-muted" role="status">Rating sort is unavailable. Showing newest first.</span>}
       </div>
       <ListingGrid client={client} studentId={studentId} result={result} quickRequest
         empty={search || category ? 'No available items match your filters.' : 'No available items yet.'}
@@ -584,7 +591,8 @@ export function MyListings({ client, studentId }: { client: SupabaseClient; stud
         manage={(item) => removing === item.id ? <>
           <p>Remove this listing from Browse? Pending requests will be declined.</p>
           <div className="student-actions">
-            <button type="button" className="student-danger" disabled={busy} onClick={() => void remove(item)}>Confirm removal</button>
+            <MotionButton type="button" className="student-danger" busy={busy} busyLabel="Removing…"
+              onClick={() => void remove(item)}>Confirm removal</MotionButton>
             <button type="button" className="student-secondary" disabled={busy} onClick={() => setRemoving(null)}>Keep listing</button>
           </div>
         </> : <>

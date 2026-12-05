@@ -1,0 +1,147 @@
+/* One motion vocabulary for every interactive surface. Keep movement on transform/opacity. */
+:root {
+  --motion-ease: cubic-bezier(.2, .8, .2, 1);
+  --motion-quick: 140ms;
+  --motion-standard: 220ms;
+  --motion-glow: 0 10px 24px -12px color-mix(in srgb, var(--wine) 38%, transparent);
+}
+
+:is(button, a[href], summary) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform var(--motion-standard) var(--motion-ease),
+    box-shadow var(--motion-standard) var(--motion-ease),
+    background-color var(--motion-standard) ease,
+    border-color var(--motion-standard) ease,
+    color var(--motion-standard) ease,
+    filter var(--motion-standard) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(button:not(:disabled), a[href], summary):hover { transform: translate3d(0, -2px, 0); }
+  :where(.student-primary, .student-secondary, .student-danger, .primary-button,
+    .student-notification, .dark-toggle, .admin-signout, .chat-launcher-button,
+    .inbox-filters button, .listing-filters button, .student-nav a, .student-controls-menu > summary,
+    .report-button, .password-toggle):not(:disabled):hover {
+    box-shadow: var(--motion-glow);
+  }
+  :is(.student-danger, .student-secondary.is-danger):not(:disabled):hover {
+    box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--danger-text) 52%, transparent);
+  }
+}
+
+:is(button:not(:disabled), a[href], summary):active {
+  transform: translate3d(0, 1px, 0) scale(.965);
+  transition-duration: var(--motion-quick);
+}
+:is(button, a[href], summary):focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 3px;
+}
+:where(button:disabled, button[aria-disabled="true"]) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Soft illumination travels across large controls without covering their labels. */
+:where(.student-primary, .student-secondary, .student-danger, .primary-button,
+  .inbox-filters button, .listing-filters button) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+:where(.student-primary, .student-secondary, .student-danger, .primary-button,
+  .inbox-filters button, .listing-filters button)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 12%, color-mix(in srgb, white 24%, transparent) 48%, transparent 82%);
+  opacity: 0;
+  transform: translateX(-110%);
+  transition: transform 480ms var(--motion-ease), opacity 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.student-primary, .student-secondary, .student-danger, .primary-button,
+    .inbox-filters button, .listing-filters button):not(:disabled):hover::before {
+    opacity: .8;
+    transform: translateX(110%);
+  }
+}
+
+/* Directional and physical icon responses. */
+:where(button, a[href], summary) svg { transition: transform var(--motion-standard) var(--motion-ease), opacity var(--motion-standard) ease; }
+@media (hover: hover) and (pointer: fine) {
+  .primary-button:hover > svg:not(.motion-check) { translate: 4px 0; }
+  :is(.student-nav a[href="/post"], .student-controls-list a[href="/post"]):hover svg { transform: rotate(90deg); }
+  .student-controls-menu > summary:hover svg { transform: scaleX(.88); }
+  :is(.student-notification, .borrow-notifications > summary):hover svg { transform: rotate(-12deg); }
+  .dark-toggle:hover svg { transform: rotate(18deg); }
+  .report-button:hover svg { transform: rotate(-9deg); }
+  .listing-composer button:hover svg { transform: translateX(3px); }
+}
+
+/* Tabs keep a sliding accent rather than flashing between states. */
+:where(.inbox-filters button, .inbox-filters a, .listing-filters button, .student-nav a) {
+  transition: transform var(--motion-standard) var(--motion-ease),
+    background-color var(--motion-standard) ease, color var(--motion-standard) ease,
+    box-shadow var(--motion-standard) var(--motion-ease), border-color var(--motion-standard) ease;
+}
+.inbox-filters :where(button, a) { position: relative; }
+.inbox-filters :where(button, a)::after {
+  content: "";
+  position: absolute;
+  left: 18%; right: 18%; bottom: 3px;
+  height: 2px; border-radius: 2px; background: currentColor;
+  opacity: .6; transform: scaleX(0);
+  transition: transform var(--motion-standard) var(--motion-ease);
+}
+.inbox-filters :where(button[aria-pressed="true"], a[aria-current="page"])::after { transform: scaleX(1); }
+
+/* Loading and success states are accessible and do not change button width unexpectedly. */
+.motion-button-label { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button[data-motion-state] { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+button[data-motion-state="loading"] { cursor: progress; opacity: .78; }
+button[data-motion-state="loading"] .motion-button-label { opacity: .88; }
+button[data-motion-state="success"] {
+  background: var(--success-bg); color: var(--success-text);
+  border: 1px solid color-mix(in srgb, var(--success-text) 28%, transparent);
+  box-shadow: none;
+}
+.motion-spinner {
+  width: 16px; height: 16px; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%;
+  animation: motion-spin .65s linear infinite, motion-fade .18s ease both;
+}
+.motion-check { width: 18px; height: 18px; flex: none; animation: motion-check-in 260ms var(--motion-ease) both; }
+.primary-button .motion-check { translate: 0 -50%; }
+.student-secondary[aria-label^="Request sent"] { animation: motion-check-in 260ms var(--motion-ease) both; }
+@keyframes motion-spin { to { transform: rotate(360deg); } }
+@keyframes motion-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-check-in { from { opacity: 0; transform: scale(.55) rotate(-15deg); } to { opacity: 1; transform: scale(1); } }
+
+:where(.student-feedback, .report-sent h2, .student-form-panel > h2[role="status"],
+  .auth-content [role="status"] > h1)::before {
+  content: "✓";
+  display: inline-grid; place-items: center;
+  width: 1.35em; height: 1.35em; margin-right: .5em;
+  border-radius: 50%; background: var(--success-bg); color: var(--success-text);
+  font-size: .85em; font-weight: 800;
+  animation: motion-check-in 260ms var(--motion-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-quick: 0ms; --motion-standard: 0ms; }
+  :is(button, a[href], summary),
+  :is(button, a[href], summary) svg { transition: none !important; }
+  :is(button:not(:disabled), a[href], summary):is(:hover, :active),
+  :is(button:not(:disabled), a[href], summary):hover svg { transform: none !important; translate: none !important; }
+  .listing-card:hover { transform: none !important; }
+  :where(.student-primary, .student-secondary, .student-danger, .primary-button,
+    .inbox-filters button, .listing-filters button)::before { display: none; }
+  .motion-spinner, .motion-check, .student-feedback::before, .report-sent h2::before {
+    animation: none !important;
+  }
+}

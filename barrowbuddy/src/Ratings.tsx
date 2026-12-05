@@ -1,35 +1,34 @@
 import { useEffect, useId, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { MotionButton } from './MotionButton'
 import { StarDisplay, StarInput } from './Stars'
 
-/** borrower: an owner rates who borrowed. lender: a borrower rates the owner. item: a borrower rates the item. */
-export type RatingKind = 'borrower' | 'lender' | 'item'
+type RatingKind = 'lender' | 'item'
 
-/** Fired after a rating is saved so other mounted views can reload their totals. */
-const ratingsChanged = 'ratings-changed'
+export const ratingsChanged = 'ratings-changed'
 
 type ProfileRatings = {
   borrower_avg: number | null; borrower_count: number
   lender_avg: number | null; lender_count: number
 }
-const noRatings: ProfileRatings = { borrower_avg: null, borrower_count: 0, lender_avg: null, lender_count: 0 }
 
-/** A student's rating totals as a borrower and as a lender. Null while loading or if they can't be loaded. */
 function useProfileRatings(client: SupabaseClient, profileId: string | null | undefined) {
-  const [stats, setStats] = useState<ProfileRatings | null>(null)
+  const [result, setResult] = useState<{ id: string; stats: ProfileRatings | 'error' } | null>(null)
 
   useEffect(() => {
     if (!profileId) return
     const id = profileId
     let active = true
-    async function load() {
-      const { data, error } = await client.from('profile_rating_stats')
-        .select('borrower_avg, borrower_count, lender_avg, lender_count').eq('profile_id', id).maybeSingle()
-        .overrideTypes<ProfileRatings | null, { merge: false }>()
-      if (active && !error) setStats(data ?? noRatings)
+    async function refresh() {
+      try {
+        const { data, error } = await client.rpc('get_profile_rating_stats', { p_profile_id: id })
+          .maybeSingle().overrideTypes<ProfileRatings | null, { merge: false }>()
+        if (active) setResult({ id, stats: error || !data ? 'error' : data })
+      } catch {
+        if (active) setResult({ id, stats: 'error' })
+      }
     }
-    const refresh = () => { void load().catch(() => {}) }
-    refresh()
+    void refresh()
     window.addEventListener(ratingsChanged, refresh)
     return () => {
       active = false
@@ -37,100 +36,91 @@ function useProfileRatings(client: SupabaseClient, profileId: string | null | un
     }
   }, [client, profileId])
 
-  return profileId ? stats : null
+  return result?.id === profileId ? result?.stats ?? null : null
 }
 
-/** A one-line rating for another student, shown next to their name in item and request details. */
-export function ProfileRatingLine({ client, profileId, role }: {
-  client: SupabaseClient; profileId: string | null | undefined; role: 'borrower' | 'lender'
+export function ProfileRatingLine({ client, profileId }: {
+  client: SupabaseClient; profileId: string | null | undefined
 }) {
   const stats = useProfileRatings(client, profileId)
-  if (!stats) return null
-  const lender = role === 'lender'
+  if (!stats || stats === 'error') return null
   return <span className="rating-context">
-    <StarDisplay value={lender ? stats.lender_avg : stats.borrower_avg} count={lender ? stats.lender_count : stats.borrower_count}
-      size="sm" emptyText={`No ${role} ratings yet`} />
-    {(lender ? stats.lender_count : stats.borrower_count) > 0 && <span className="student-muted">as a {role}</span>}
+    <StarDisplay value={stats.lender_avg} count={stats.lender_count} size="sm" emptyText="No lender ratings yet" />
+    {stats.lender_count > 0 && <span className="student-muted">as a lender</span>}
   </span>
 }
 
-/** The signed-in student's own ratings, shown on their profile. */
 export function RatingSummary({ client, userId }: { client: SupabaseClient; userId: string }) {
   const stats = useProfileRatings(client, userId)
   const titleId = useId()
-  const blocks = [
-    { title: 'As a lender', avg: stats?.lender_avg, count: stats?.lender_count,
-      note: 'How borrowers rated you after returning your items.' },
-    { title: 'As a borrower', avg: stats?.borrower_avg, count: stats?.borrower_count,
-      note: 'How lenders rated you after you returned their items.' },
-  ]
   return (
-    <section className="student-panel rating-summary" aria-labelledby={titleId} aria-busy={!stats}>
+    <section className="student-panel rating-summary" aria-labelledby={titleId} aria-busy={stats === null}>
       <div className="rating-summary-head">
         <h2 id={titleId}>Your ratings</h2>
         <a href="/leaderboard">See the leaderboards <span aria-hidden="true">→</span></a>
       </div>
-      <div className="rating-summary-grid">
-        {blocks.map((block) => (
-          <div key={block.title} className="rating-summary-block">
-            <p className="student-eyebrow">{block.title}</p>
-            {stats ? <StarDisplay value={block.avg} count={block.count} size="lg" emptyText="No ratings yet" />
-              : <span className="rating-line rating-lg rating-empty">Loading…</span>}
-            <p className="student-muted">{block.note}</p>
+      {stats === 'error' ? <p className="student-muted">Couldn’t load ratings.</p>
+        : !stats ? <p role="status">Loading ratings…</p>
+        : <div className="rating-summary-grid">
+          <div className="rating-summary-block">
+            <p className="student-eyebrow">As a lender</p>
+            <StarDisplay value={stats.lender_avg} count={stats.lender_count} size="lg" />
           </div>
-        ))}
-      </div>
+          <div className="rating-summary-block">
+            <p className="student-eyebrow">As a borrower</p>
+            <StarDisplay value={stats.borrower_avg} count={stats.borrower_count} size="lg" />
+
+          </div>
+        </div>}
     </section>
   )
 }
 
 type Stars = Partial<Record<RatingKind, number>>
 
-/** Rate a returned loan: the owner rates the borrower; the borrower rates the owner and the item. */
-export function RatingPanel({ client, requestId, received, person, itemName, onRated }: {
-  client: SupabaseClient; requestId: string; received: boolean; person: string; itemName: string; onRated?: () => void
+export function RatingPanel({ client, requestId, person, itemName }: {
+  client: SupabaseClient; requestId: string; person: string; itemName: string
 }) {
   const titleId = useId()
-  const [saved, setSaved] = useState<Stars>({})
+  const [saved, setSaved] = useState<Stars | 'error' | null>(null)
   const [draft, setDraft] = useState<Stars>({})
-  const [loaded, setLoaded] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState<RatingKind | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const rows: { kind: RatingKind; title: string; hint: string }[] = received
-    ? [{ kind: 'borrower', title: `Rate ${person} as a borrower`, hint: 'Did they return it on time and in good shape?' }]
-    : [
-      { kind: 'lender', title: `Rate ${person} as a lender`, hint: 'Were they friendly and easy to meet?' },
-      { kind: 'item', title: `Rate ${itemName}`, hint: 'Was it in good shape and as described?' },
-    ]
+  const rows: { kind: RatingKind; title: string }[] = [
+    { kind: 'lender', title: `Rate ${person} as a lender` },
+    { kind: 'item', title: `Rate ${itemName}` },
+  ]
 
   useEffect(() => {
     let active = true
     async function load() {
-      const { data, error } = await client.from('ratings').select('kind, stars').eq('request_id', requestId)
-        .overrideTypes<{ kind: RatingKind; stars: number }[], { merge: false }>()
-      if (!active) return
-      if (!error && data) setSaved(Object.fromEntries(data.map((row) => [row.kind, row.stars])))
-      setLoaded(true)
+      try {
+        const { data, error } = await client.from('ratings').select('kind, stars').eq('request_id', requestId)
+          .overrideTypes<{ kind: RatingKind; stars: number }[], { merge: false }>()
+        if (active) setSaved(error || !data ? 'error' : Object.fromEntries(data.map((row) => [row.kind, row.stars])))
+      } catch {
+        if (active) setSaved('error')
+      }
     }
-    void load().catch(() => { if (active) setLoaded(true) })
+    void load()
     return () => { active = false }
-  }, [client, requestId])
+  }, [client, requestId, retry])
 
   async function save(kind: RatingKind) {
     const stars = draft[kind]
-    if (!stars || busy) return
+    if (!stars || busy || !saved || saved === 'error') return
     setBusy(kind)
     setError('')
     setNotice('')
     try {
       const { error } = await client.rpc('submit_rating', { p_request_id: requestId, p_kind: kind, p_stars: stars })
       if (error) throw error
-      setSaved((current) => ({ ...current, [kind]: stars }))
-      setNotice('Thanks! Your rating was saved.')
+      setSaved({ ...saved, [kind]: stars })
+      setNotice('Your rating was saved.')
       window.dispatchEvent(new Event(ratingsChanged))
-      onRated?.()
     } catch {
       setError('Couldn’t save your rating. Try again.')
     } finally {
@@ -139,28 +129,32 @@ export function RatingPanel({ client, requestId, received, person, itemName, onR
   }
 
   return (
-    <section className="rating-panel" aria-labelledby={titleId} aria-busy={!loaded}>
+    <section className="loan-rating-panel" aria-labelledby={titleId} aria-busy={saved === null}>
       <h3 id={titleId}>Rate this loan</h3>
-      {rows.map(({ kind, title, hint }) => {
-        const current = draft[kind] ?? saved[kind] ?? 0
-        const unchanged = !current || current === saved[kind]
-        return (
-          <div className="rating-row" key={kind} role="group" aria-label={title}>
-            <div>
+      {saved === null ? <p role="status">Loading ratings…</p>
+        : saved === 'error' ? <div>
+          <p className="form-error" role="alert">Couldn’t load your ratings.</p>
+          <button type="button" className="student-secondary" onClick={() => {
+            setSaved(null)
+            setRetry((value) => value + 1)
+          }}>Try again</button>
+        </div>
+        : rows.map(({ kind, title }) => {
+          const current = draft[kind] ?? saved[kind] ?? 0
+          return (
+            <div className="rating-row" key={kind} role="group" aria-label={title}>
               <strong>{title}</strong>
-              <p className="student-muted">{hint}</p>
+              <StarInput value={current} label={title} disabled={busy !== null}
+                onChange={(value) => { setDraft((state) => ({ ...state, [kind]: value })); setNotice('') }} />
+              <MotionButton type="button" className="student-primary" busy={busy === kind} busyLabel="Saving…"
+                disabled={!current || current === saved[kind] || busy !== null} onClick={() => void save(kind)}>
+                {saved[kind] ? 'Update rating' : 'Save rating'}
+              </MotionButton>
             </div>
-            <StarInput value={current} label={title} disabled={!loaded || busy !== null}
-              onChange={(value) => { setDraft((state) => ({ ...state, [kind]: value })); setNotice('') }} />
-            <button type="button" className="student-primary" disabled={unchanged || busy !== null || !loaded}
-              onClick={() => void save(kind)}>
-              {busy === kind ? 'Saving…' : saved[kind] ? 'Update rating' : 'Save rating'}
-            </button>
-          </div>
-        )
-      })}
+          )
+        })}
       {error && <p className="form-error" role="alert">{error}</p>}
-      {notice && !error && <p className="student-feedback" role="status">{notice}</p>}
+      {notice && <p className="student-feedback" role="status">{notice}</p>}
     </section>
   )
 }
