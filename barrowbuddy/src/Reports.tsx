@@ -137,17 +137,18 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
   useEffect(() => {
     let active = true
     async function load() {
-      const { data, error } = await client.from('reports')
+      const { data, error } = await client.rpc('admin_list_reports', { p_status: status })
         .select('id, reporter_id, item_id, reported_user_id, reason, details, status, admin_note, created_at, reviewed_at, item:items(name, owner_id, archived_at)')
-        .eq('status', status).order('created_at', { ascending: status === 'open' }).limit(100)
+        .order('created_at', { ascending: status === 'open' }).limit(100)
         .overrideTypes<Report[], { merge: false }>()
       if (!active) return
-      if (error || !data) {
+      if (error || !Array.isArray(data)) {
         setResult('error')
         return
       }
-      setResult(data)
-      const ids = [...new Set(data.flatMap((report) => [report.reporter_id, report.reported_user_id ?? '']).filter(Boolean))]
+      const reports: Report[] = data
+      setResult(reports)
+      const ids = [...new Set(reports.flatMap((report) => [report.reporter_id, report.reported_user_id ?? '']).filter(Boolean))]
       const lookups = await Promise.allSettled(ids.map(async (id) => {
         const { data: name } = await client.rpc('get_profile_name', { p_profile_id: id })
         return [id, typeof name === 'string' ? name : ''] as const

@@ -63,6 +63,20 @@ After that, the account opens the Admin console at `/admin` when it signs in. Ad
 
 `20261204210000_add_admin_warnings.sql` adds a formal warning action. Administrators can warn a student from Accounts, or warn or suspend the student named in an open report (the listing owner for listing reports). Acting on a report resolves it in the same transaction. A warning records a required reason, appears in the student's app until acknowledged, and is included in the administrator's activity log. A suspension is reversible and its reason appears when the student signs in. The warning and report action RPCs check the administrator role on the server; clients cannot insert or edit warnings directly.
 
+`20261206120000_protect_moderation_notes_and_active_loans.sql` makes report notes available through the administrator-only `admin_list_reports(p_status)` RPC. Student queries against their reports must name the fields they need and omit `admin_note`. The reporter can see the report status. The reported student receives a warning or sees the deactivation reason through the existing account flow.
+
+A lender with an accepted loan must record the item's return before an administrator can deactivate the account from Reports or Accounts. If the return is still outstanding, the report stays open. Once the lender records the return, the administrator can retry the report action.
+
+## Deploying PR #39 from the SQL Editor
+
+Apply these migrations in order after the database has the schema from `20261204170000_add_admin_console.sql` and earlier migrations.
+
+1. `20261204190000_add_borrower_ratings.sql`
+2. `20261204210000_add_admin_warnings.sql`
+3. `20261206120000_protect_moderation_notes_and_active_loans.sql`
+
+Deploy the three together with the frontend that uses them. For a database where the first two migrations have already been applied, run only the final migration. Record SQL Editor deployments in the CLI migration history before a future `db push`.
+
 ## Applying migrations with the Supabase CLI
 
 The CLI is a dev dependency of the app. From `barrowbuddy/`, `npm run db -- <command>` runs it against this folder:
