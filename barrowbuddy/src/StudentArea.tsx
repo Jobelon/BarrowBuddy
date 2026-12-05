@@ -10,6 +10,7 @@ import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
 import { SignOutButton } from './SignOutButton'
 import { AdminWarnings } from './AdminWarnings'
+import { BorrowNotifications } from './BorrowNotifications'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
 import './StudentArea.css'
@@ -39,17 +40,6 @@ function currentStudentPage() {
   const path = window.location.pathname.replace(/\/$/, '')
   if (path === '/credit') return pages.find((entry) => entry.path === '/rating') ?? pages[0]
   return pages.find((entry) => entry.path === path) ?? pages[0]
-}
-
-function BorrowNotifications({ count, active }: { count: number; active: boolean }) {
-  return <a className="student-notification" href="/inbox" aria-current={active ? 'page' : undefined}
-    aria-label={`${count} pending ${count === 1 ? 'borrow request' : 'borrow requests'}`}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M10 21h4" />
-    </svg>
-    {count > 0 && <span className="student-notification-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
-  </a>
 }
 
 function PageLink({ entry, active, pendingRequestCount, onClick }: {
@@ -207,14 +197,14 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         <div className="student-mobile-actions">
           <ControlsMenu page={page} initial={initial} pictureUrl={pictureUrl} mobile />
           <DarkModeToggle />
-          <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
+          <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
       </header>
       <main className="student-main" id="student-main" tabIndex={-1}>
         <div className="student-top-actions">
           <DarkModeToggle />
-          <BorrowNotifications count={pendingRequestCount} active={page.path === '/inbox'} />
+          <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />
           <SignOutButton busy={signingOut} onSignOut={onSignOut} />
         </div>
         {signOutError && <p className="form-error" role="alert">{signOutError}</p>}

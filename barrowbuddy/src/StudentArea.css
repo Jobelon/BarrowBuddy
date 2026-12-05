@@ -386,6 +386,28 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .student-notification:hover, .student-notification[aria-current="page"] { background: var(--tint); }
 .student-notification svg { width: 19px; height: 19px; }
 .student-notification-count { position: absolute; top: -4px; right: -5px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: #b33445; color: #fff; font-size: .63rem; font-weight: 800; }
+.borrow-notifications { position: relative; flex: none; }
+.borrow-notifications > summary { list-style: none; cursor: pointer; }
+.borrow-notifications > summary::-webkit-details-marker { display: none; }
+.borrow-notifications[open] > summary { background: var(--tint); }
+.borrow-notifications-panel {
+  position: absolute; z-index: 10; top: calc(100% + 12px); right: 0;
+  width: min(350px, calc(100vw - 24px)); max-height: min(440px, calc(100dvh - 90px));
+  overflow-y: auto; padding: 16px; border: 1px solid var(--border);
+  border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop);
+}
+.borrow-notifications-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.borrow-notifications-heading > span { color: var(--muted); font-size: .78rem; }
+.borrow-notifications-panel p { margin: 12px 0; font-size: .86rem; }
+.borrow-notifications-panel ul { list-style: none; margin: 0; padding: 0; }
+.borrow-notifications-panel li { display: grid; gap: 4px; padding: 11px 0; border-top: 1px solid var(--border); font-size: .86rem; line-height: 1.4; }
+.borrow-notifications-panel li time { color: var(--muted); font-size: .74rem; }
+.borrow-notifications-panel > a { display: block; margin-top: 8px; padding: 10px; border-radius: 9px; background: var(--tint); color: var(--wine); font-size: .85rem; font-weight: 700; text-align: center; text-decoration: none; }
+.borrow-notifications-panel > a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .student-mobile-header:has(.borrow-notifications[open]) { z-index: 8; }
+  .borrow-notifications-panel { right: -46px; }
+}
 
 
 @media (max-width: 760px) {
@@ -975,5 +997,6 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
   .student-shell:not(.admin-shell) .student-mobile-header { padding-inline: 10px; }
   .student-shell:not(.admin-shell) .student-mobile-header .student-brand { font-size: 1rem; }
   .student-shell:not(.admin-shell) .student-mobile-actions > :is(.student-initial, .dark-toggle, .student-notification, .admin-signout) { width: 36px; height: 36px; }
+  .student-shell:not(.admin-shell) .student-mobile-actions > .borrow-notifications > .student-notification { width: 36px; height: 36px; }
   .student-shell:not(.admin-shell) .student-controls-mobile > summary { width: 36px; height: 36px; }
 }
