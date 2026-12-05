@@ -14,13 +14,8 @@ import { AdminWarnings } from './AdminWarnings'
 import { BorrowNotifications } from './BorrowNotifications'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
+import { usePageContent } from './usePageContent'
 import './StudentArea.css'
-
-function ProfileAvatar({ initial, pictureUrl }: { initial: string; pictureUrl: string | null }) {
-  return <a className="student-initial" href="/profile" aria-label="Open your profile">
-    {pictureUrl ? <img src={pictureUrl} alt="" /> : initial}
-  </a>
-}
 
 const pages = [
   { name: 'Home', path: '/home', icon: 'M3 10 12 3l9 7v10H3z M9 20v-7h6v7' },
@@ -109,6 +104,7 @@ type StudentAreaProps = {
 
 export function StudentArea({ client, user, profile, signingOut, signOutError, onSignOut, onProfileSaved }: StudentAreaProps) {
   const [page, setPage] = useState(currentStudentPage)
+  const { main, skipToContent } = usePageContent(page.path, page.name)
   const [pendingRequestCount, setPendingRequestCount] = useState(0)
   const firstName = profile.full_name.split(/\s+/)[0]
   const initial = firstName.slice(0, 1).toUpperCase()
@@ -151,12 +147,13 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
     const link = event.target.closest<HTMLAnchorElement>('a[href]')
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
     const url = new URL(link.href)
+    if (url.origin !== window.location.origin || url.hash) return
     const next = pages.find((entry) => entry.path === url.pathname)
     if (!next) return
 
     event.preventDefault()
     if (next.path === page.path && url.search === window.location.search) return
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    window.history.pushState(null, '', `${url.pathname}${url.search}`)
     setPage(next)
     window.scrollTo(0, 0)
   }
@@ -164,25 +161,31 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
   return (
     <NotificationsProvider client={client} studentId={user.id}>
     <div className="student-shell" onClick={navigate}>
-      <a className="student-skip" href="#student-main">Skip to content</a>
+      <a className="student-skip" href="#student-main" onClick={skipToContent}>Skip to content</a>
       <aside className="student-rail">
-        <div className="student-sidebar-header">
-          <ControlsMenu page={page} />
-          <a className="student-brand" href="/home">
-            <img src="/favicon.svg" width="32" height="32" alt="" />
-            <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
-          </a>
+        <a className="student-brand student-sidebar-header" href="/home">
+          <img src="/favicon.svg" width="32" height="32" alt="" />
+          <span>Barrow Buddy<small>CAMPUS EXCHANGE</small></span>
+        </a>
+        <div className="student-rail-navigation">
+          <nav className="student-nav" aria-label="Student pages">
+            {primaryPages.map((entry) => <PageLink key={entry.path} entry={entry}
+              active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
+          </nav>
+          <nav className="student-nav student-tools-nav" aria-label="Student tools">
+            {controlPages.map((entry) => <PageLink key={entry.path} entry={entry}
+              active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
+          </nav>
         </div>
-        <nav className="student-nav" aria-label="Student pages">
-          {primaryPages.map((entry) => <PageLink key={entry.path} entry={entry}
-            active={page.path === entry.path} pendingRequestCount={pendingRequestCount} />)}
-        </nav>
-        <div className="student-account-tools">
-          <ProfileAvatar initial={initial} pictureUrl={pictureUrl} />
-          <a className="student-identity-copy" href="/profile" title={profile.full_name}>
+        <a className="student-account-tools student-profile-shortcut" href="/profile"
+          aria-label={`Open profile for ${profile.full_name}`} title={profile.full_name}>
+          <span className="student-initial" aria-hidden="true">
+            {pictureUrl ? <img src={pictureUrl} alt="" /> : initial}
+          </span>
+          <span className="student-identity-copy">
             <span>{profile.full_name}</span><small>CIT student</small>
-          </a>
-        </div>
+          </span>
+        </a>
       </aside>
       <header className="student-mobile-header">
         <div className="student-mobile-leading">
@@ -196,7 +199,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         </div>
         {signOutError && <p className="form-error student-mobile-signout-error" role="alert">{signOutError}</p>}
       </header>
-      <main className="student-main" id="student-main" tabIndex={-1}>
+      <main ref={main} className="student-main" id="student-main" tabIndex={-1}>
         <div className="student-top-actions">
           <DarkModeToggle />
           <BorrowNotifications client={client} studentId={user.id} count={pendingRequestCount} />

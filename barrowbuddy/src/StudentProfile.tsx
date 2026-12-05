@@ -72,20 +72,18 @@ export function StudentProfile({ client, user, profile, onProfileSaved, signingO
   }
 
   return (
-    <>
-      <div className="student-page-heading">
-        <p className="student-eyebrow">Your account</p>
+    <div className="student-profile-page">
+      <header className="student-page-heading">
         <h1>Profile</h1>
         <p>Manage your student details and profile picture.</p>
-        <a className="student-secondary profile-rating-link" href="/rating">View My Rating</a>
-      </div>
+      </header>
       <RatingSummary client={client} userId={id} />
       <section className="student-panel student-form-panel">
         <div className="student-profile-identity">
           {pictureUrl ? <img src={pictureUrl} alt="Your profile picture" width="64" height="64" />
             : <span className="student-initial" aria-hidden="true">{profile.full_name.slice(0, 1).toUpperCase()}</span>}
           <div><h2>{profile.full_name}</h2><p className="student-muted">{user.email}</p></div>
-          <span className="student-pill" data-status="available">Verified CIT email</span>
+          <span className="student-pill student-profile-verification" data-status="available">Verified CIT email</span>
         </div>
         <form className="auth-form" onSubmit={submit} aria-busy={busy}
           onChange={() => { if (message) setMessage('') }}>
@@ -101,6 +99,6 @@ export function StudentProfile({ client, user, profile, onProfileSaved, signingO
             {busy ? 'Saving…' : 'Save profile'}</SubmitButton>
         </form>
       </section>
-    </>
+    </div>
   )
 }

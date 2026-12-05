@@ -57,7 +57,10 @@ export function RatingSummary({ client, userId }: { client: SupabaseClient; user
     <section className="student-panel rating-summary" aria-labelledby={titleId} aria-busy={stats === null}>
       <div className="rating-summary-head">
         <h2 id={titleId}>Your ratings</h2>
-        <a href="/leaderboard">See the leaderboards <span aria-hidden="true">→</span></a>
+        <div className="rating-summary-links">
+          <a href="/rating">My Rating</a>
+          <a href="/leaderboard">Leaderboards</a>
+        </div>
       </div>
       {stats === 'error' ? <p className="student-muted">Couldn’t load ratings.</p>
         : !stats ? <p role="status">Loading ratings…</p>

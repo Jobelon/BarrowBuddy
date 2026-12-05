@@ -25,6 +25,10 @@ Before a borrow request is sent, the borrower reviews the item, dates, meetup sp
 
 System administrators get an admin console at `/admin` instead of the student pages: an overview with overdue loans, account search with suspend, restore, and admin access, all listings with removal, reports, and an activity log of every admin action. The console needs `20261204170000_add_admin_console.sql` too. Suspended students see a notice with the reason when they sign in. See `../supabase/README.md` to make the first administrator and to apply migrations with `npm run db`.
 
+The student sidebar shows My listings, Profile, My Rating, and Leaderboards on desktop. On phones, those links are in the Controls menu. Profile groups My Rating and Leaderboards with the ratings summary above the account form. This follows [Nielsen Norman Group’s navigation research](https://www.nngroup.com/articles/hamburger-menus/), which found that visible navigation was easier to discover.
+
+The first keyboard stop in the student and admin workspaces is **Skip to content**. Activating it jumps to the page heading, and in-app navigation moves focus to the destination heading and updates the browser tab title. See W3C’s [skip-link technique](https://www.w3.org/WAI/WCAG22/Techniques/general/G1) and [page title guidance](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html).
+
 Chats, conversation lists, listing details, and request details show each student's profile picture, falling back to their initial.
 
 ```sh
