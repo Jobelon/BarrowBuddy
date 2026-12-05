@@ -84,12 +84,17 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
     setBusy(account.id)
     setMessage('')
     setMessageError(false)
-    const { error } = await client.rpc(rpc, args)
-    setBusy(null)
-    if (error) return adminErrorMessage(error, 'Couldn’t update this account.')
-    setMessage(done)
-    setRevision((value) => value + 1)
-    return null
+    try {
+      const { error } = await client.rpc(rpc, args)
+      if (error) return adminErrorMessage(error, 'Couldn’t update this account.')
+      setMessage(done)
+      setRevision((value) => value + 1)
+      return null
+    } catch {
+      return 'Couldn’t reach Barrow Buddy. Try again.'
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function act(account: Account, action: 'restore' | 'grant' | 'revoke') {

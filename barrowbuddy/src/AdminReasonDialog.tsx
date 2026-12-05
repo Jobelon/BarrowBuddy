@@ -22,10 +22,15 @@ export function ReasonDialog({ title, body, confirmLabel, required, danger = tru
     }
     setBusy(true)
     setError('')
-    const failure = await onConfirm(reason)
-    setBusy(false)
-    if (failure) setError(failure)
-    else dialog.current?.close()
+    try {
+      const failure = await onConfirm(reason)
+      if (failure) setError(failure)
+      else dialog.current?.close()
+    } catch {
+      setError('Couldn’t complete this action. Try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return <dialog ref={dialog} className="listing-dialog report-dialog" aria-labelledby="reason-title" onClose={onClose}

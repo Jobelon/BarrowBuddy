@@ -32,10 +32,15 @@ export function AdminWarnings({ client, studentId }: { client: SupabaseClient; s
     if (!current || busy) return
     setBusy(true)
     setError('')
-    const { error } = await client.rpc('acknowledge_admin_warning', { p_warning_id: current.id })
-    if (error) setError('Couldn’t acknowledge this warning. Please try again.')
-    else setWarnings((items) => items.filter((item) => item.id !== current.id))
-    setBusy(false)
+    try {
+      const { error } = await client.rpc('acknowledge_admin_warning', { p_warning_id: current.id })
+      if (error) throw error
+      setWarnings((items) => items.filter((item) => item.id !== current.id))
+    } catch {
+      setError('Couldn’t acknowledge this warning. Please try again.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return <section className="admin-warning" role="alert" aria-label="System administrator warning">

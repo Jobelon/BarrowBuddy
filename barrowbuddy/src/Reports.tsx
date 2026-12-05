@@ -63,25 +63,31 @@ function ReportDialog({ client, itemId, userId, subject, onClose }: {
     }
     setState('sending')
     setError('')
-    const { error } = await client.from('reports').insert({
-      item_id: target === 'item' ? itemId ?? null : null,
-      reported_user_id: target === 'user' ? userId ?? null : null,
-      reason, details: details || null,
-    })
-    if (!error || error.code === '23505') {
-      setState('sent')
-      return
+    try {
+      const { error } = await client.from('reports').insert({
+        item_id: target === 'item' ? itemId ?? null : null,
+        reported_user_id: target === 'user' ? userId ?? null : null,
+        reason, details: details || null,
+      })
+      if (!error || error.code === '23505') {
+        setState('sent')
+        return
+      }
+      setError(error.code === '42P01' || error.code === 'PGRST205'
+        ? 'Reporting isn’t set up on the server yet. Please tell a system administrator.'
+        : 'Couldn’t send the report. Try again.')
+    } catch {
+      setError('Couldn’t send the report. Try again.')
+    } finally {
+      setState((current) => current === 'sending' ? 'idle' : current)
     }
-    setState('idle')
-    setError(error.code === '42P01' || error.code === 'PGRST205'
-      ? 'Reporting isn’t set up on the server yet. Please tell a system administrator.'
-      : 'Couldn’t send the report. Try again.')
   }
 
   return <dialog ref={dialog} className="listing-dialog report-dialog" aria-labelledby="report-title" onClose={onClose}
-    onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+    onCancel={(event) => { if (state === 'sending') event.preventDefault() }}
+    onClick={(event) => { if (state !== 'sending' && event.target === event.currentTarget) dialog.current?.close() }}>
     <div className="report-dialog-inner">
-      <button className="listing-dialog-close" type="button" aria-label="Close report"
+      <button className="listing-dialog-close" type="button" aria-label="Close report" disabled={state === 'sending'}
         onClick={() => dialog.current?.close()}>×</button>
       {state === 'sent' ? <div className="report-sent" role="status">
         <h2 id="report-title">Thanks for letting us know</h2>
@@ -108,7 +114,8 @@ function ReportDialog({ client, itemId, userId, subject, onClose }: {
         <div className="student-actions">
           <MotionButton type="submit" className="student-danger" busy={state === 'sending'}
             busyLabel="Sending…">Send report</MotionButton>
-          <button type="button" className="student-secondary" onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="button" className="student-secondary" disabled={state === 'sending'}
+            onClick={() => dialog.current?.close()}>Cancel</button>
         </div>
       </form>}
     </div>
@@ -157,17 +164,20 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
     setBusyAction(removeListing ? 'remove' : next)
     setMessage('')
     setMessageError(false)
-    const { error } = await client.rpc('review_report', {
-      p_report_id: report.id, p_status: next, p_note: note, p_remove_listing: removeListing,
-    })
-    setBusy(null)
-    setBusyAction(null)
-    setMessageError(Boolean(error))
-    setMessage(error ? error.message || 'Couldn’t update this report.' : removeListing
-      ? 'Listing removed and report resolved.' : `Report marked ${next}.`)
-    if (!error) {
+    try {
+      const { error } = await client.rpc('review_report', {
+        p_report_id: report.id, p_status: next, p_note: note, p_remove_listing: removeListing,
+      })
+      if (error) throw error
+      setMessage(removeListing ? 'Listing removed and report resolved.' : `Report marked ${next}.`)
       setRevision((value) => value + 1)
       window.dispatchEvent(new Event('admin-reports-changed'))
+    } catch {
+      setMessageError(true)
+      setMessage('Couldn’t update this report. Try again.')
+    } finally {
+      setBusy(null)
+      setBusyAction(null)
     }
   }
 
@@ -175,15 +185,20 @@ export function AdminReports({ client, adminId }: { client: SupabaseClient; admi
     setBusy(report.id)
     setMessage('')
     setMessageError(false)
-    const { error } = await client.rpc('admin_action_on_report', {
-      p_report_id: report.id, p_action: action, p_reason: reason,
-    })
-    setBusy(null)
-    if (error) return error.message || 'Couldn’t take action on this report.'
-    setMessage(action === 'warn' ? 'Warning issued and report resolved.' : 'Account deactivated and report resolved.')
-    setRevision((value) => value + 1)
-    window.dispatchEvent(new Event('admin-reports-changed'))
-    return null
+    try {
+      const { error } = await client.rpc('admin_action_on_report', {
+        p_report_id: report.id, p_action: action, p_reason: reason,
+      })
+      if (error) return error.message || 'Couldn’t take action on this report.'
+      setMessage(action === 'warn' ? 'Warning issued and report resolved.' : 'Account deactivated and report resolved.')
+      setRevision((value) => value + 1)
+      window.dispatchEvent(new Event('admin-reports-changed'))
+      return null
+    } catch {
+      return 'Couldn’t complete this action. Try again.'
+    } finally {
+      setBusy(null)
+    }
   }
 
   return <>

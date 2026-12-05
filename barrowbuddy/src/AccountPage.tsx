@@ -119,14 +119,15 @@ export function AccountPage({ client, user }: { client: SupabaseClient; user: Us
   async function signOut() {
     setBusy(true)
     setSigningOut(true)
-    const { error } = await client.auth.signOut({ scope: 'local' })
-    if (error) {
+    try {
+      const { error } = await client.auth.signOut({ scope: 'local' })
+      if (error) throw error
+      window.location.replace('/login')
+    } catch {
       setError('We couldn’t sign you out. Try again.')
       setBusy(false)
       setSigningOut(false)
-      return
     }
-    window.location.replace('/login')
   }
 
   if (status.kind === 'complete' && status.role === 'admin') {

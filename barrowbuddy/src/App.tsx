@@ -54,8 +54,13 @@ function App() {
           onClick={async () => {
             if (!supabase) return
             setSigningOut(true)
-            const { error } = await supabase.auth.signOut({ scope: 'local' })
-            if (error) { setSignOutError('Couldn’t sign out. Try again.'); setSigningOut(false) }
+            try {
+              const { error } = await supabase.auth.signOut({ scope: 'local' })
+              if (error) throw error
+            } catch {
+              setSignOutError('Couldn’t sign out. Try again.')
+              setSigningOut(false)
+            }
           }}>Sign out</MotionButton>
       </AuthLayout>
     )
