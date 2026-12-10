@@ -8,6 +8,8 @@ import { Avatar } from './Avatar'
 import { MotionButton } from './MotionButton'
 import { ProfileRatingLine } from './Ratings'
 import { StarDisplay } from './Stars'
+import { useNotifications } from './notificationContext'
+import { CampusMeetupPicker, MeetupLocation } from './CampusMeetup'
 
 type Listing = {
   id: string; owner_id: string; name: string; description: string
@@ -99,6 +101,7 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
   inConversation?: boolean; other?: { id: string; name: string }; admin?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const { openChat } = useNotifications()
   const [owner, setOwner] = useState('')
   const [startingConversation, setStartingConversation] = useState(false)
   const [conversationError, setConversationError] = useState('')
@@ -128,8 +131,21 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
         { onConflict: 'item_id,borrower_id', ignoreDuplicates: true },
       )
       if (error) throw error
-      window.history.pushState(null, '', `/messages?item_id=${encodeURIComponent(item.id)}`)
-      window.dispatchEvent(new PopStateEvent('popstate'))
+      const { data: thread, error: threadError } = await client.from('listing_threads')
+        .select('id, created_at')
+        .eq('item_id', item.id).eq('borrower_id', studentId).single()
+      if (threadError || !thread) throw threadError ?? new Error('Conversation not found')
+      openChat({
+        id: thread.id,
+        item_id: item.id,
+        borrower_id: studentId,
+        item,
+        other_name: owner || null,
+        last_message: null,
+        activity_at: thread.created_at,
+        total_count: 0,
+      })
+      dialog.current?.close()
     } catch {
       setConversationError('Couldn’t open this conversation. Try again.')
       setStartingConversation(false)
@@ -246,7 +262,7 @@ function BorrowReview({ item, draft, sending, onEdit, onSend }: {
     </div>
     <dl>
       <div><dt>Borrowing</dt><dd>{date(startAt)} – {date(endAt)} · {days} {days === 1 ? 'day' : 'days'}</dd></div>
-      <div><dt>Meetup</dt><dd>{draft.meetup}</dd></div>
+      <div><dt>Meetup</dt><dd><MeetupLocation value={draft.meetup} /></dd></div>
       {draft.note && <div><dt>Your note</dt><dd>{draft.note}</dd></div>}
     </dl>
     <p className="student-muted">The owner will see these details and can approve or decline. Please return the item in the same condition by the return date.</p>
@@ -356,8 +372,7 @@ function ListingGrid({ client, studentId, result, empty, quickRequest = false, o
         <label>Return date<input name="end_date" type="date" min={dateLimits.start}
           max={dateLimits.end} required defaultValue={saved?.end} disabled={busy !== null} /></label>
       </div>
-      <label>Campus meetup spot<input name="meetup_spot" type="text" maxLength={120} required
-        placeholder="Where would you like to meet?" defaultValue={saved?.meetup} disabled={busy !== null} /></label>
+      <CampusMeetupPicker defaultValue={saved?.meetup} disabled={busy !== null} />
       <label><span>Note to the owner <span className="student-muted">(optional)</span></span>
         <textarea name="note" rows={3} maxLength={1000} placeholder="Share a detail about the request."
           defaultValue={saved?.note} disabled={busy !== null} /></label>

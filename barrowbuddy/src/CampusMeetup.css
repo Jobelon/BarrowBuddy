@@ -1,0 +1,26 @@
+.campus-meetup { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 12px; }
+.campus-meetup legend { padding: 0 5px; font-weight: 700; }
+.campus-meetup label { display: grid; gap: 6px; }
+.campus-meetup select, .campus-meetup input:not([type="hidden"]) { width: 100%; min-height: 44px; box-sizing: border-box; }
+.campus-map-frame { border: 1px solid var(--border); border-radius: 12px; overflow: clip; background: #fff; }
+/* Show the campus above the baked-in title; keep image and roof overlay at the same scale. */
+.campus-map-image { position: relative; width: 100%; aspect-ratio: 1086 / 1317.68; overflow: clip; }
+.campus-map-image img { position: absolute; top: 0; left: 0; display: block; width: 100%; height: auto; }
+.campus-building-overlay { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% / .91); pointer-events: none; }
+.campus-building { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: auto; cursor: pointer; transition: fill .2s ease, stroke .2s ease, filter .2s ease; }
+.campus-building:hover { fill: #7c18272b; stroke: #8a1831; }
+.campus-building.selected { fill: #12945a55; stroke: #087340; stroke-width: 3; animation: campus-building-select .5s ease-out; filter: drop-shadow(0 0 4px #12a46480); }
+.campus-building:focus-visible { outline: none; stroke: #1967d2; stroke-width: 4; fill: #1967d24d; }
+.campus-building[aria-disabled="true"] { pointer-events: none; }
+.campus-meetup > small { color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.campus-meetup-summary { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.campus-meetup-location { min-width: 0; overflow-wrap: anywhere; }
+@keyframes campus-building-select { 0% { fill: #12945a99; stroke-width: 7; } 100% { fill: #12945a55; stroke-width: 3; } }
+@media (prefers-reduced-motion: reduce) { .campus-building { animation: none !important; transition: none; } }
+
+.campus-map-inline { min-width: 0; display: grid; gap: 8px; width: 100%; }
+.campus-map-instruction, .campus-map-selection { margin: 0; font-size: .85rem; }
+.campus-map-selection { font-weight: 600; }
+.campus-meetup-location .campus-map-inline { margin-top: 10px; }
+@media (max-width: 480px) { .campus-meetup { padding: 8px; } }
+.campus-place-label { fill: #171717; stroke: #fff; stroke-width: .35px; paint-order: stroke; font-size: 2px; font-weight: 750; font-family: system-ui, sans-serif; pointer-events: none; }

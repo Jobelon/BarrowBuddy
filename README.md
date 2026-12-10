@@ -48,3 +48,6 @@ Use the issue templates to report a bug or propose a feature. For pull requests,
 ## License
 
 No license has been selected for this repository yet. Until one is added, the project should not be reused or redistributed without permission from the copyright holder.
+# Campus meetup locations
+
+When planning a borrow request, click a building directly on the campus map embedded in the meetup form. The selected roof animates and the building field updates immediately. You can also use the building list. Specify a floor (or “Outside”) and optionally add a room or landmark. The inline map fits the form without internal scrolling, hides the image title and caption, and supports keyboard selection and reduced motion. Review and request details display the selected building on the map. Building, floor, and landmark are saved together in the existing meetup field; older free-text locations remain readable. The map is based on the supplied vicinity reference and is a campus overview rather than live GPS or indoor routing.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ListingConversations } from './ListingMessages'
+import { MeetupLocation } from './CampusMeetup'
 import { ListingPicture, pictureBucket } from './StudentListings'
 import { RowSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
@@ -460,7 +461,7 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
             </div>
             <dl>
               {period && <div><dt>{request.status === 'pending' ? 'Wants it' : 'Borrowing'}</dt><dd>{period}</dd></div>}
-              {request.meetup_spot && <div><dt>Meetup</dt><dd>{request.meetup_spot}</dd></div>}
+              {request.meetup_spot && <div><dt>Meetup</dt><dd><MeetupLocation value={request.meetup_spot} /></dd></div>}
               {request.borrower_note && <div><dt>{received ? 'Their note' : 'Your note'}</dt><dd>{request.borrower_note}</dd></div>}
               <div><dt>Requested</dt><dd>{date(request.created_at)}</dd></div>
               {request.accepted_at && <div><dt>Approved</dt><dd>{date(request.accepted_at)}</dd></div>}
