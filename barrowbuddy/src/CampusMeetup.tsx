@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import type { CSSProperties } from 'react'
 import './CampusMeetup.css'
 
 // Roof footprints in percentages of the reference image, shared by the image and SVG overlay.
@@ -21,6 +22,15 @@ const buildings = [
 
 const isGroundFloorPlace = (name: string) => name === 'Canteen' || name === 'Study Area'
 
+/** Center of a building outline, in the same percentages as its shape. */
+function centerOf(shape: string) {
+  const points = shape.split(' ').map((point) => point.split(',').map(Number))
+  return {
+    x: points.reduce((sum, [x]) => sum + x, 0) / points.length,
+    y: points.reduce((sum, [, y]) => sum + y, 0) / points.length,
+  }
+}
+
 function parseMeetup(value = '') {
   const [building = '', floor = '', ...detail] = value.split(' · ')
   return { building: buildings.some((entry) => entry.name === building) ? building : '',
@@ -30,12 +40,24 @@ function parseMeetup(value = '') {
 function CampusMap({ building, onSelect, disabled = false }: {
   building: string; onSelect?: (name: string) => void; disabled?: boolean
 }) {
+  const maskId = useId()
+  const selected = buildings.find((entry) => entry.name === building)
+  const center = selected ? centerOf(selected.shape) : null
+  // Keep the label inside the map near the left and right edges.
+  const anchor = center ? (center.x < 22 ? 0.15 : center.x > 78 ? 0.85 : 0.5) : 0.5
   return <section className="campus-map-inline" aria-label="Campus meetup map">
     <p className="campus-map-instruction">{onSelect ? 'Tap a building or meetup place to select it.' : 'Meetup location: ' + building}</p>
     <div className="campus-map-frame" role="region" aria-label="Campus map">
       <div className="campus-map-image">
-        <img src="/campus-map.png" width="1086" height="1448" alt="Campus top view: GYM and ELEM at the top, SAL, LINK and ALLIED to the left, P.E AREA, G-PHYSLAB, LRAC and RTL in the center, ACAD and GLE to the right, and NGE at the bottom." />
+        <img src="/campus-map.png" width="1086" height="1448" decoding="async" alt="Campus top view: GYM and ELEM at the top, SAL, LINK and ALLIED to the left, P.E AREA, G-PHYSLAB, LRAC and RTL in the center, ACAD and GLE to the right, and NGE at the bottom." />
         <svg className="campus-building-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Campus buildings">
+          {selected && <>
+            <mask id={maskId}>
+              <rect width="100" height="100" fill="#fff" />
+              <polygon points={selected.shape} fill="#000" />
+            </mask>
+            <rect className="campus-map-dim" width="100" height="100" mask={`url(#${maskId})`} />
+          </>}
           {buildings.filter((entry) => onSelect || entry.name === building).map((entry) =>
             <polygon key={entry.name} points={entry.shape}
               className={`campus-building${building === entry.name ? ' selected' : ''}`}
@@ -54,11 +76,17 @@ function CampusMap({ building, onSelect, disabled = false }: {
           <text className="campus-place-label" x="64.5" y="39.3" textAnchor="middle"
             transform="rotate(-77 64.5 39.3)">Study Area</text>
         </svg>
+        {selected && center && <div className="campus-map-pins" aria-hidden="true">
+          <span key={selected.name} className="campus-map-pin"
+            style={{ left: `${center.x}%`, top: `${center.y}%`, '--anchor': anchor } as CSSProperties}>
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7m0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5" /></svg>
+            {selected.name}
+          </span>
+        </div>}
       </div>
     </div>
     <p className="campus-map-selection" role="status">{building ? building + ' selected' : 'Choose a location on the map or from the list below.'}</p>
   </section>
-
 }
 
 export function CampusMeetupPicker({ defaultValue, disabled = false }: { defaultValue?: string; disabled?: boolean }) {

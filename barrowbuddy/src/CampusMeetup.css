@@ -9,14 +9,16 @@
 .campus-building-overlay { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% / .91); pointer-events: none; }
 .campus-building { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: auto; cursor: pointer; transition: fill .2s ease, stroke .2s ease, filter .2s ease; }
 .campus-building:hover { fill: #7c18272b; stroke: #8a1831; }
-.campus-building.selected { fill: #12945a55; stroke: #087340; stroke-width: 3; animation: campus-building-select .5s ease-out; filter: drop-shadow(0 0 4px #12a46480); }
-.campus-building:focus-visible { outline: none; stroke: #1967d2; stroke-width: 4; fill: #1967d24d; }
+/* Chrome draws its focus ring around the polygon's whole bounding box, so draw focus on the outline instead. */
+.campus-building:focus { outline: none; }
+.campus-building.selected { fill: #12945a38; stroke: #0b7a45; stroke-width: 2.5; stroke-linejoin: round; animation: campus-building-select .35s ease-out; }
+.campus-building:focus-visible { stroke: #1967d2; stroke-width: 3; fill: #1967d233; }
 .campus-building[aria-disabled="true"] { pointer-events: none; }
 .campus-meetup > small { color: var(--muted); font-size: .75rem; line-height: 1.5; }
 .campus-meetup-summary { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .campus-meetup-location { min-width: 0; overflow-wrap: anywhere; }
-@keyframes campus-building-select { 0% { fill: #12945a99; stroke-width: 7; } 100% { fill: #12945a55; stroke-width: 3; } }
-@media (prefers-reduced-motion: reduce) { .campus-building { animation: none !important; transition: none; } }
+@keyframes campus-building-select { 0% { fill: #12945a70; stroke-width: 4; } 100% { fill: #12945a38; stroke-width: 2.5; } }
+@media (prefers-reduced-motion: reduce) { .campus-building, .campus-map-pin { animation: none !important; transition: none; } }
 
 .campus-map-inline { min-width: 0; display: grid; gap: 8px; width: 100%; }
 .campus-map-instruction, .campus-map-selection { margin: 0; font-size: .85rem; }
@@ -24,3 +26,21 @@
 .campus-meetup-location .campus-map-inline { margin-top: 10px; }
 @media (max-width: 480px) { .campus-meetup { padding: 8px; } }
 .campus-place-label { fill: #171717; stroke: #fff; stroke-width: .35px; paint-order: stroke; font-size: 2px; font-weight: 750; font-family: system-ui, sans-serif; pointer-events: none; }
+
+/* Selected place: the rest of the campus dims and a small label pins the spot. */
+.campus-map-dim { fill: #14090f; opacity: .28; pointer-events: none; animation: campus-map-dim .25s ease-out; }
+.campus-map-pins { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% / .91); pointer-events: none; }
+.campus-map-pin {
+  position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 6px;
+  border-radius: 999px; background: #0b7a45; color: #fff; font-size: .72rem; font-weight: 750; line-height: 1.2;
+  white-space: nowrap; box-shadow: 0 2px 8px #0000004d; transform: translate(calc(var(--anchor, .5) * -100%), calc(-100% - 7px));
+  animation: campus-map-pin .3s cubic-bezier(.2, .8, .2, 1);
+}
+.campus-map-pin::after {
+  content: ""; position: absolute; left: calc(var(--anchor, .5) * 100%); bottom: -5px; width: 10px; height: 10px;
+  background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 0 0 2px 0;
+}
+.campus-map-pin svg { width: 13px; height: 13px; flex: none; }
+@keyframes campus-map-pin { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+@keyframes campus-map-dim { from { opacity: 0; } to { opacity: .28; } }
+@media (max-width: 480px) { .campus-map-pin { font-size: .66rem; padding: 3px 7px 3px 5px; } }
