@@ -8,6 +8,7 @@ import { RowSkeleton } from './Skeleton'
 import { ReportButton } from './Reports'
 import { useNotifications } from './notificationContext'
 import { Avatar } from './Avatar'
+import { HandoffPanel } from './Handoff'
 import { StarRating } from './Rating'
 import { MotionButton } from './MotionButton'
 import type { RatingSummary } from './Rating'
@@ -19,6 +20,7 @@ type BorrowRequest = {
   created_at: string
   item_id: string
   accepted_at: string | null
+  picked_up_at: string | null
   returned_at: string | null
   due_at: string | null
   requested_start_at: string | null
@@ -127,7 +129,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
       setResult('loading')
       if (received) setReviewedIds(null)
       const start = page * pageSize
-      let query = client.from('borrow_requests').select('id, item_id, borrower_id, created_at, accepted_at, returned_at, due_at, requested_start_at, requested_end_at, meetup_spot, borrower_note, status, item:items(name, owner_id, description, category, image_path, is_available)')
+      let query = client.from('borrow_requests').select('id, item_id, borrower_id, created_at, accepted_at, picked_up_at, returned_at, due_at, requested_start_at, requested_end_at, meetup_spot, borrower_note, status, item:items(name, owner_id, description, category, image_path, is_available)')
         .order('created_at', { ascending: false }).order('id').range(start, start + pageSize)
       if (view !== 'all') query = query.in('status', statusViews[view].statuses)
       try {
@@ -243,7 +245,8 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
         actions={actionsFor(open, received)} onAction={(action, extra) => {
           void updateRequest(open, action, extra).finally(() => setOpen(null))
         }}
-        onClose={() => { setOpen(null); setReviewError('') }} />}
+        onClose={() => { setOpen(null); setReviewError('') }}
+        onHandoff={(notice) => { setOpen(null); setMessage(notice); setRevision((value) => value + 1) }} />}
       <div className="request-toolbar">
         <div className="inbox-filters" aria-label="Request direction" role="group">
           {(['received', 'sent'] as const).map((option) => (
@@ -300,7 +303,7 @@ function BorrowRequests({ client, studentId }: { client: SupabaseClient; student
                     rating={ratings[request.borrower_id].average_stars === null ? null : Number(ratings[request.borrower_id].average_stars)}
                     count={ratings[request.borrower_id].review_count} />}
                   {request.status === 'accepted' && request.due_at
-                    ? <span className={overdue ? 'request-deadline overdue' : 'request-deadline'}>Return by {dueDate(request.due_at)}</span>
+                    ? <span className={overdue ? 'request-deadline overdue' : 'request-deadline'}>Return by {dueDate(request.due_at)}{request.picked_up_at ? '' : ' · Not picked up yet'}</span>
                     : request.status === 'returned' && request.returned_at
                       ? <span className="request-deadline">Returned {shortDate(request.returned_at)}</span>
                       : request.requested_start_at && request.requested_end_at &&
@@ -399,19 +402,19 @@ function DeclineRequestForm({ busy, loading, onDecline }: { busy: boolean; loadi
 const statusNotes: Record<'received' | 'sent', Record<BorrowRequest['status'], string>> = {
   received: {
     pending: 'Check the details below, then approve with a return deadline or decline.',
-    accepted: 'On loan. Mark it returned once you get the item back.',
+    accepted: 'Approved. Use the QR codes below at pickup and return, or mark it returned yourself.',
     declined: 'You declined this request.', cancelled: 'The borrower cancelled this request.',
     returned: 'The item has been returned.',
   },
   sent: {
-    pending: 'Waiting for the owner to respond.', accepted: 'Approved. Message the owner to arrange pickup.',
+    pending: 'Waiting for the owner to respond.', accepted: 'Approved. Message the owner to arrange pickup, then use the QR codes below.',
     declined: 'The owner declined this request.', cancelled: 'You cancelled this request.',
     returned: 'You returned this item. Thanks!',
   },
 }
 
-function RequestDetails({ request, received, client, name, busy, actions, rating, canReview, reviewError, onReview, onAction, onClose }: {
-  request: BorrowRequest; received: boolean; client: SupabaseClient; name: string
+function RequestDetails({ request, received, client, name, busy, actions, rating, canReview, reviewError, onReview, onAction, onClose, onHandoff }: {
+  request: BorrowRequest; received: boolean; client: SupabaseClient; name: string; onHandoff: (message: string) => void
   busy: boolean; actions: Action[]; onAction: (action: Action, extra?: ActionExtra) => void; onClose: () => void
   rating?: RatingSummary; canReview: boolean; reviewError: string; onReview: (stars: number, comment: string) => void
 }) {
@@ -465,10 +468,14 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
               {request.borrower_note && <div><dt>{received ? 'Their note' : 'Your note'}</dt><dd>{request.borrower_note}</dd></div>}
               <div><dt>Requested</dt><dd>{date(request.created_at)}</dd></div>
               {request.accepted_at && <div><dt>Approved</dt><dd>{date(request.accepted_at)}</dd></div>}
+              {request.picked_up_at && <div><dt>Picked up</dt><dd>{date(request.picked_up_at)}</dd></div>}
               {request.due_at && <div><dt>Return deadline</dt><dd>{date(request.due_at)}</dd></div>}
               {request.returned_at && <div><dt>Returned</dt><dd>{date(request.returned_at)}</dd></div>}
             </dl>
           </section>
+          {request.status === 'accepted' && item && <HandoffPanel client={client} requestId={request.id}
+            role={received ? 'owner' : 'borrower'} pickedUpAt={request.picked_up_at} otherName={person}
+            itemName={item.name} onChanged={onHandoff} />}
           <div className="student-actions listing-detail-actions">
             <RequestActions request={request} actions={actions} busy={busy} onAction={onAction} />
             {item && <button type="button" className="student-secondary" onClick={() => {

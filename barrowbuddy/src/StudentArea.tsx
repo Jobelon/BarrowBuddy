@@ -16,6 +16,8 @@ import { BorrowNotifications } from './BorrowNotifications'
 import { NotificationsProvider, UnreadBadge } from './notifications'
 import { useProfilePicture } from './profilePicture'
 import { usePageContent } from './usePageContent'
+import { HandoffConfirmDialog } from './Handoff'
+import { readHandoffToken } from './handoffCodes'
 import './StudentArea.css'
 
 const pages = [
@@ -105,6 +107,8 @@ type StudentAreaProps = {
 }
 
 export function StudentArea({ client, user, profile, signingOut, signOutError, onSignOut, onProfileSaved }: StudentAreaProps) {
+  // Read a scanned /handoff link before the page effect replaces the URL with a known page.
+  const [handoffToken, setHandoffToken] = useState(readHandoffToken)
   const [page, setPage] = useState(currentStudentPage)
   const { main, skipToContent } = usePageContent(page.path, page.name)
   const [pendingRequestCount, setPendingRequestCount] = useState(0)
@@ -222,6 +226,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/leaderboard' && <Leaderboard client={client} studentId={user.id} />}
       </main>
       <ChatDock client={client} studentId={user.id} />
+      {handoffToken && <HandoffConfirmDialog client={client} token={handoffToken} onClose={() => setHandoffToken(null)} />}
     </div>
     </NotificationsProvider>
   )
