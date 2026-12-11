@@ -77,6 +77,14 @@ Apply these migrations in order after the database has the schema from `20261204
 
 Deploy the three together with the frontend that uses them. For a database where the first two migrations have already been applied, run only the final migration. Record SQL Editor deployments in the CLI migration history before a future `db push`.
 
+## Removed listings and borrowing rules
+
+`20261211120000_close_moderation_gaps.sql` tightens three rules:
+
+- A removed listing, or any listing whose owner is suspended, is visible only to its owner, administrators, and students who already requested or discussed it. Its photo follows the same rule, and nobody can start a new conversation about it.
+- A trigger on `borrow_requests` rejects new requests without dates and a meetup spot, requests for removed listings or suspended owners' items, and approvals without a return deadline. These rules hold no matter which function writes the row.
+- The original `request_item` is no longer callable; use `request_item_with_details`. `update_borrow_request` still handles decline, return, and cancel, while approvals go through `accept_borrow_request`.
+
 ## Applying migrations with the Supabase CLI
 
 The CLI is a dev dependency of the app. From `barrowbuddy/`, `npm run db -- <command>` runs it against this folder:
