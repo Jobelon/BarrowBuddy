@@ -232,13 +232,11 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
             {openReportCount > 99 ? '99+' : openReportCount}</span>}
         </a>)}
       </nav>
-      <div className="student-account-tools">
+      <div className="student-account-tools student-profile-shortcut" title={`${profile.full_name}, system administrator`}>
         <Avatar client={client} userId={user.id} name={firstName} />
-        <DarkModeToggle />
-        <SignOutButton busy={signingOut} onSignOut={onSignOut} />
-        <div className="student-identity-copy" title={profile.full_name}>
-          <span>{profile.full_name}</span><small>System administrator</small>
-        </div>
+        <span className="student-identity-copy">
+          <span>{profile.full_name}</span><small>Administrator</small>
+        </span>
       </div>
     </aside>
     <header className="student-mobile-header">
@@ -249,6 +247,10 @@ export function AdminConsole({ client, user, profile, signingOut, signOutError, 
       </div>
     </header>
     <main ref={main} className="student-main" id="admin-main" tabIndex={-1}>
+      <div className="student-top-actions">
+        <DarkModeToggle />
+        <SignOutButton busy={signingOut} onSignOut={onSignOut} />
+      </div>
       {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
       {page.path === '/admin' && <AdminOverview client={client} firstName={firstName} />}
       {page.path === '/admin/accounts' && <AdminAccounts client={client} adminId={user.id} />}
