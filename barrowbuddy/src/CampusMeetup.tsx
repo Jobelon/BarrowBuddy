@@ -30,12 +30,21 @@ function parseMeetup(value = '') {
 function CampusMap({ building, onSelect, disabled = false }: {
   building: string; onSelect?: (name: string) => void; disabled?: boolean
 }) {
+  const maskId = useId()
+  const selected = buildings.find((entry) => entry.name === building)
   return <section className="campus-map-inline" aria-label="Campus meetup map">
     <p className="campus-map-instruction">{onSelect ? 'Tap a building or meetup place to select it.' : 'Meetup location: ' + building}</p>
     <div className="campus-map-frame" role="region" aria-label="Campus map">
       <div className="campus-map-image">
-        <img src="/campus-map.png" width="1086" height="1448" alt="Campus top view: GYM and ELEM at the top, SAL, LINK and ALLIED to the left, P.E AREA, G-PHYSLAB, LRAC and RTL in the center, ACAD and GLE to the right, and NGE at the bottom." />
+        <img src="/campus-map.png" width="1086" height="1448" decoding="async" alt="Campus top view: GYM and ELEM at the top, SAL, LINK and ALLIED to the left, P.E AREA, G-PHYSLAB, LRAC and RTL in the center, ACAD and GLE to the right, and NGE at the bottom." />
         <svg className="campus-building-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Campus buildings">
+          {selected && <>
+            <mask id={maskId}>
+              <rect width="100" height="100" fill="#fff" />
+              <polygon points={selected.shape} fill="#000" />
+            </mask>
+            <rect className="campus-map-dim" width="100" height="100" mask={`url(#${maskId})`} />
+          </>}
           {buildings.filter((entry) => onSelect || entry.name === building).map((entry) =>
             <polygon key={entry.name} points={entry.shape}
               className={`campus-building${building === entry.name ? ' selected' : ''}`}
@@ -50,6 +59,10 @@ function CampusMap({ building, onSelect, disabled = false }: {
                   onSelect(entry.name)
                 }
               }}><title>{entry.name}</title></polygon>)}
+          {selected && <g key={`${selected.name}-ring`} className="campus-map-ring" aria-hidden="true">
+            <polygon className="campus-map-ring-halo" points={selected.shape} />
+            <polygon className="campus-map-ring-line" points={selected.shape} />
+          </g>}
           <text className="campus-place-label" x="62.5" y="30.3" textAnchor="middle">Canteen</text>
           <text className="campus-place-label" x="64.5" y="39.3" textAnchor="middle"
             transform="rotate(-77 64.5 39.3)">Study Area</text>
@@ -58,7 +71,6 @@ function CampusMap({ building, onSelect, disabled = false }: {
     </div>
     <p className="campus-map-selection" role="status">{building ? building + ' selected' : 'Choose a location on the map or from the list below.'}</p>
   </section>
-
 }
 
 export function CampusMeetupPicker({ defaultValue, disabled = false }: { defaultValue?: string; disabled?: boolean }) {
