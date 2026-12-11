@@ -940,6 +940,9 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .admin-row-main h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 1rem; }
 .admin-row-main h2 .student-pill { font-size: .68rem; }
 .admin-row-sub { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.admin-row-sub > span { display: block; }
+.admin-row-email { overflow-wrap: anywhere; }
+.admin-nowrap { white-space: nowrap; }
 .admin-row-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: .78rem; }
 .admin-row-main .request-note { margin-top: 6px; }
 .admin-flag { color: var(--danger-text); font-weight: 700; }
@@ -1116,3 +1119,20 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .history-rating { margin-top: 6px; font-size: .82rem; color: var(--muted); }
 .history-rating .rating-line { display: inline-flex; vertical-align: middle; margin-left: 4px; }
 @media (max-width: 480px) { .history-counts strong { font-size: 1.5rem; } }
+
+/* Admin console on phones */
+@media (max-width: 760px) {
+  /* The sidebar brand duplicates the mobile header; the student sidebar hides its own wrapper instead. */
+  .admin-shell .student-rail > .student-brand { display: none; }
+  .admin-shell .student-mobile-header { padding-block: 8px; }
+  .admin-shell .student-page-heading > p:last-child { font-size: .9rem; }
+  /* Filters fit the width instead of scrolling off the edge. */
+  .admin-toolbar .inbox-filters, .admin-shell .student-main > .inbox-filters { display: flex; width: 100%; overflow: visible; }
+  .admin-toolbar .inbox-filters button, .admin-shell .student-main > .inbox-filters button { flex: 1 1 auto; min-width: 0; padding-inline: 6px; font-size: .8rem; white-space: nowrap; }
+  .admin-row-meta { gap: 2px 12px; }
+  /* An odd last stat card fills the row instead of sitting alone. */
+  .admin-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* Thumb-friendly buttons in admin and report dialogs. */
+  .report-dialog .student-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .report-dialog .student-actions > button { width: 100%; }
+}

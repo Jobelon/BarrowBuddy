@@ -121,7 +121,7 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
       <p>Find CIT accounts, issue rule warnings, deactivate or reactivate access, and manage administrators.</p>
     </div>
     <div className="admin-toolbar">
-      <ConversationSearch value={query} onChange={setQuery} label="Search accounts" placeholder="Search by name, email, or student ID" />
+      <ConversationSearch value={query} onChange={setQuery} label="Search accounts" placeholder="Search name, email, or ID" />
       <FilterTabs label="Account type" options={accountFilters} value={filter} onChange={setFilter} />
     </div>
     {message && <p className={messageError ? 'form-error' : 'student-feedback'}
@@ -145,7 +145,8 @@ export function AdminAccounts({ client, adminId }: { client: SupabaseClient; adm
                 {account.suspended_at && <span className="student-pill" data-status="declined">Deactivated</span>}
                 {self && <span className="student-pill">You</span>}
               </h2>
-              <p className="admin-row-sub">{account.email} · ID {account.student_id_number} · {account.program}</p>
+              <p className="admin-row-sub"><span className="admin-row-email">{account.email}</span>
+                <span><span className="admin-nowrap">ID {account.student_id_number}</span> · {account.program}</span></p>
               <p className="admin-row-meta">
                 <span>Joined {formatDate(account.created_at)}</span>
                 <span>Last sign-in {account.last_sign_in_at ? formatDate(account.last_sign_in_at) : 'never'}</span>
@@ -234,7 +235,7 @@ export function AdminListings({ client, adminId }: { client: SupabaseClient; adm
       <p>Every listing on Barrow Buddy, including removed ones. Remove anything that breaks the rules.</p>
     </div>
     <div className="admin-toolbar">
-      <ConversationSearch value={query} onChange={setQuery} label="Search listings" placeholder="Search by item or owner name" />
+      <ConversationSearch value={query} onChange={setQuery} label="Search listings" placeholder="Search item or owner" />
       <FilterTabs label="Listing status" options={listingFilters} value={filter} onChange={setFilter} />
     </div>
     {message && <p className="student-feedback" role="status">{message}</p>}
