@@ -18,7 +18,7 @@
 .campus-meetup-summary { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .campus-meetup-location { min-width: 0; overflow-wrap: anywhere; }
 @keyframes campus-building-select { 0% { fill: #12945a70; stroke-width: 4; } 100% { fill: #12945a38; stroke-width: 2.5; } }
-@media (prefers-reduced-motion: reduce) { .campus-building, .campus-map-ring { animation: none !important; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .campus-building, .campus-map-ring, .campus-map-dim { animation: none !important; transition: none; } }
 
 .campus-map-inline { min-width: 0; display: grid; gap: 8px; width: 100%; }
 .campus-map-instruction, .campus-map-selection { margin: 0; font-size: .85rem; }
@@ -27,13 +27,12 @@
 @media (max-width: 480px) { .campus-meetup { padding: 8px; } }
 .campus-place-label { fill: #171717; stroke: #fff; stroke-width: .35px; paint-order: stroke; font-size: 2px; font-weight: 750; font-family: system-ui, sans-serif; pointer-events: none; }
 
-/* Selected place: a bold outline around it, and the rest of the campus dims slightly. */
-.campus-map-ring {
-  position: absolute; box-sizing: content-box; margin: -9px 0 0 -9px; padding: 4px;
-  border: 5px solid #111; border-radius: 14px; box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px #fff;
-  animation: campus-map-ring .25s cubic-bezier(.2, .8, .2, 1);
-}
+/* Selected place: a bold outline traced along its shape (black with a white edge on both sides),
+   and the rest of the campus dims slightly. */
+.campus-map-ring { pointer-events: none; animation: campus-map-ring .25s ease-out; }
+.campus-map-ring polygon { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.campus-map-ring-halo { stroke: #fff; stroke-width: 9; }
+.campus-map-ring-line { stroke: #111; stroke-width: 5; }
 .campus-map-dim { fill: #14090f; opacity: .28; pointer-events: none; animation: campus-map-dim .25s ease-out; }
-.campus-map-marks { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% / .91); pointer-events: none; }
-@keyframes campus-map-ring { from { opacity: 0; scale: 1.06; } to { opacity: 1; scale: 1; } }
+@keyframes campus-map-ring { from { opacity: 0; } to { opacity: 1; } }
 @keyframes campus-map-dim { from { opacity: 0; } to { opacity: .28; } }

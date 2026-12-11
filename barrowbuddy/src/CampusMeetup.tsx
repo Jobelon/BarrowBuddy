@@ -21,14 +21,6 @@ const buildings = [
 
 const isGroundFloorPlace = (name: string) => name === 'Canteen' || name === 'Study Area'
 
-/** Bounding box of a building outline, in the same percentages as its shape. */
-function boundsOf(shape: string) {
-  const points = shape.split(' ').map((point) => point.split(',').map(Number))
-  const xs = points.map(([x]) => x)
-  const ys = points.map(([, y]) => y)
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
-}
-
 function parseMeetup(value = '') {
   const [building = '', floor = '', ...detail] = value.split(' · ')
   return { building: buildings.some((entry) => entry.name === building) ? building : '',
@@ -40,7 +32,6 @@ function CampusMap({ building, onSelect, disabled = false }: {
 }) {
   const maskId = useId()
   const selected = buildings.find((entry) => entry.name === building)
-  const box = selected ? boundsOf(selected.shape) : null
   return <section className="campus-map-inline" aria-label="Campus meetup map">
     <p className="campus-map-instruction">{onSelect ? 'Tap a building or meetup place to select it.' : 'Meetup location: ' + building}</p>
     <div className="campus-map-frame" role="region" aria-label="Campus map">
@@ -68,16 +59,14 @@ function CampusMap({ building, onSelect, disabled = false }: {
                   onSelect(entry.name)
                 }
               }}><title>{entry.name}</title></polygon>)}
+          {selected && <g key={`${selected.name}-ring`} className="campus-map-ring" aria-hidden="true">
+            <polygon className="campus-map-ring-halo" points={selected.shape} />
+            <polygon className="campus-map-ring-line" points={selected.shape} />
+          </g>}
           <text className="campus-place-label" x="62.5" y="30.3" textAnchor="middle">Canteen</text>
           <text className="campus-place-label" x="64.5" y="39.3" textAnchor="middle"
             transform="rotate(-77 64.5 39.3)">Study Area</text>
         </svg>
-        {selected && box && <div className="campus-map-marks" aria-hidden="true">
-          <span key={`${selected.name}-ring`} className="campus-map-ring" style={{
-            left: `${box.left}%`, top: `${box.top}%`,
-            width: `${box.right - box.left}%`, height: `${box.bottom - box.top}%`,
-          }} />
-        </div>}
       </div>
     </div>
     <p className="campus-map-selection" role="status">{building ? building + ' selected' : 'Choose a location on the map or from the list below.'}</p>
