@@ -6,6 +6,7 @@ import { Browse, Home, MyListings, Post } from './StudentListings'
 import { BorrowRequestsPage, StudentConversations } from './StudentInbox'
 import { StudentProfile } from './StudentProfile'
 import { RatingPage } from './Rating'
+import { History } from './History'
 import { Leaderboard } from './Leaderboard'
 import { ChatDock } from './ChatDock'
 import { DarkModeToggle } from './DarkModeToggle'
@@ -25,12 +26,13 @@ const pages = [
   { name: 'Conversations', short: 'Chats', path: '/messages', icon: 'M4 4h16v12H9l-5 4z M8 9h8 M8 12h5' },
   { name: 'Borrow requests', short: 'Requests', path: '/inbox', icon: 'M5 5h14v15H5z M8 9h8 M8 13h8 M8 17h5' },
   { name: 'Profile', path: '/profile', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8' },
+  { name: 'History', path: '/history', icon: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 7v5l3 2' },
   { name: 'My Rating', short: 'Rating', path: '/rating', icon: 'M12 2l2.9 6 6.6 1-4.8 4.7 1.1 6.6L12 17.2l-5.8 3.1 1.1-6.6L2.5 9l6.6-1z' },
   { name: 'Leaderboards', path: '/leaderboard', icon: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3' },
 ] as const
 
 type StudentPage = (typeof pages)[number]
-const controls = ['/my-listings', '/profile', '/rating', '/leaderboard']
+const controls = ['/my-listings', '/profile', '/history', '/rating', '/leaderboard']
 const primaryPages = pages.filter((entry) => !controls.includes(entry.path))
 const controlPages = pages.filter((entry) => controls.includes(entry.path))
 
@@ -216,6 +218,7 @@ export function StudentArea({ client, user, profile, signingOut, signOutError, o
         {page.path === '/profile' && <StudentProfile client={client} user={user} profile={profile}
           onProfileSaved={onProfileSaved} signingOut={signingOut} />}
         {page.path === '/rating' && <RatingPage client={client} studentId={user.id} />}
+        {page.path === '/history' && <History client={client} studentId={user.id} />}
         {page.path === '/leaderboard' && <Leaderboard client={client} studentId={user.id} />}
       </main>
       <ChatDock client={client} studentId={user.id} />
