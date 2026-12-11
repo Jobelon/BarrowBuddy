@@ -31,6 +31,8 @@ The student sidebar shows My listings, Profile, My Rating, and Leaderboards on d
 
 The first keyboard stop in the student and admin workspaces is **Skip to content**. Activating it jumps to the page heading, and in-app navigation moves focus to the destination heading and updates the browser tab title. See W3C’s [skip-link technique](https://www.w3.org/WAI/WCAG22/Techniques/general/G1) and [page title guidance](https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html).
 
+**QR handoffs.** In an approved loan's request details, the owner taps **Show pickup code** at the meetup and the borrower scans the QR code with their phone camera (or types the 6-digit code under it). That records the pickup time. When the item comes back, the borrower shows a return code and the owner scans it, which marks the loan returned. Each code works once, expires after 10 minutes, and only works for the other student on that loan. Both screens update live, and each handoff leaves a line in the loan's conversation. **Mark returned** still works without a code. A QR code opens the site it was created on, so to demo from a local server set `VITE_PUBLIC_APP_URL` to the deployed site (a phone can't open your laptop's localhost).
+
 Chats, conversation lists, listing details, and request details show each student's profile picture, falling back to their initial.
 
 ```sh

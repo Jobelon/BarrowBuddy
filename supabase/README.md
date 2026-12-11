@@ -85,6 +85,14 @@ Deploy the three together with the frontend that uses them. For a database where
 - A trigger on `borrow_requests` rejects new requests without dates and a meetup spot, requests for removed listings or suspended owners' items, and approvals without a return deadline. These rules hold no matter which function writes the row.
 - The original `request_item` is no longer callable; use `request_item_with_details`. `update_borrow_request` still handles decline, return, and cancel, while approvals go through `accept_borrow_request`.
 
+## QR handoffs
+
+`20261211150000_add_qr_handoffs.sql` adds `borrow_requests.picked_up_at` and one-time handoff codes, kept in `borrowbuddy_private.handoff_codes`, which no client role can read.
+
+- `create_handoff_code(p_request_id, p_kind)`: `pickup` by the owner before pickup, or `return` by the borrower. Returns a random `token` for the QR link, a 6-digit `code`, and `expires_at` (10 minutes). Creating a new code retires the previous unused one.
+- `peek_handoff(p_token)`: what a scanned code is for (item, other student, expiry), for the other student on the loan only.
+- `confirm_handoff(p_token)` or `confirm_handoff(p_request_id => …, p_code => …)`: the borrower confirms a pickup (sets `picked_up_at`); the owner confirms a return (runs the normal return). Expected problems come back as `ok = false` with a `message`; five wrong typed codes burn that code.
+
 ## Applying migrations with the Supabase CLI
 
 The CLI is a dev dependency of the app. From `barrowbuddy/`, `npm run db -- <command>` runs it against this folder:
