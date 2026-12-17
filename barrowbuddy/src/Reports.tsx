@@ -26,17 +26,23 @@ type Report = {
 }
 
 /** A small "Report" button that opens a form for reporting a listing and/or a student. */
-export function ReportButton({ client, itemId, userId, subject }: {
+export function ReportButton({ client, itemId, userId, subject, variant = 'button' }: {
   client: SupabaseClient; itemId?: string; userId?: string; subject: string
+  /** `icon` is a flag-only button for tight headers, such as a chat window's. */
+  variant?: 'button' | 'icon'
 }) {
   const [open, setOpen] = useState(false)
   if (!itemId && !userId) return null
   return <>
-    <button type="button" className="report-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    {variant === 'icon' ? <button type="button" className="chat-window-item chat-window-report" aria-haspopup="dialog"
+      aria-label={`Report ${subject}`} title="Report" onClick={() => setOpen(true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+        strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4 M5 4h11l-2 4 2 4H5" /></svg>
+    </button> : <button type="button" className="report-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
         strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4 M5 4h11l-2 4 2 4H5" /></svg>
       Report
-    </button>
+    </button>}
     {open && <ReportDialog client={client} itemId={itemId} userId={userId} subject={subject} onClose={() => setOpen(false)} />}
   </>
 }

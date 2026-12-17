@@ -500,7 +500,7 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 .request-timeline dd { margin: 0; font-weight: 700; }
 .chat-dock { position: fixed; z-index: 4; right: 84px; bottom: 0; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
 .chat-window {
-  pointer-events: auto; width: 328px; display: flex; flex-direction: column; background: var(--surface); color: var(--ink);
+  pointer-events: auto; width: 344px; display: flex; flex-direction: column; background: var(--surface); color: var(--ink);
   border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 6px 28px #0000004d; overflow: hidden;
 }
 .chat-window > header { display: flex; align-items: center; background: var(--tint); }
@@ -760,11 +760,13 @@ body:has(.listing-dialog[open]) { overflow: hidden; }
 }
 
 /* Reports */
-.listing-detail-report { display: flex; justify-content: flex-end; }
 .report-button {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--muted); font-size: .8rem; font-weight: 650;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 4px 12px;
+  border: 1px solid var(--danger-border); border-radius: 999px;
+  background: transparent; color: var(--danger-text); font-size: .8rem; font-weight: 650; cursor: pointer;
 }
+/* Sits at the end of the person row near the top of listing and request details. */
+.listing-detail-owner .report-button { margin-left: auto; }
 .report-button svg { width: 16px; height: 16px; }
 .report-button:hover, .report-button:focus-visible { background: var(--danger-bg); color: var(--danger-text); }
 .report-dialog { width: min(480px, calc(100vw - 24px)); }
