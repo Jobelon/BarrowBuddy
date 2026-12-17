@@ -181,6 +181,9 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
               <p className="student-muted">Verified CIT student</p>
               {!isOwner && <ProfileRatingLine client={client} profileId={item.owner_id} />}
             </div>
+            {!admin && <ReportButton client={client} itemId={isOwner ? undefined : item.id}
+              userId={isOwner ? other?.id : item.owner_id}
+              subject={isOwner ? other?.name ?? 'This student' : owner || 'The owner'} />}
           </div>
           {!isOwner && !inConversation && <div className="listing-detail-request">
             {request}
@@ -189,11 +192,6 @@ function ItemDetails({ item, client, studentId, request, onClose, inConversation
               Message the owner
             </MotionButton>
             {conversationError && <p className="form-error" role="alert">{conversationError}</p>}
-          </div>}
-          {!admin && <div className="listing-detail-report">
-            <ReportButton client={client} itemId={isOwner ? undefined : item.id}
-              userId={isOwner ? other?.id : item.owner_id}
-              subject={isOwner ? other?.name ?? 'This student' : owner || 'The owner'} />
           </div>}
         </div>
       </div>

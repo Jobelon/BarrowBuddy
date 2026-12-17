@@ -461,6 +461,8 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
                 {received && rating && <StarRating rating={rating.average_stars === null ? null : Number(rating.average_stars)} count={rating.review_count} />}
                 {!received && <ProfileRatingLine client={client} profileId={item?.owner_id} />}
               </div>
+              <ReportButton client={client} itemId={received ? undefined : request.item_id}
+                userId={received ? request.borrower_id : item?.owner_id} subject={person} />
             </div>
             <dl>
               {period && <div><dt>{request.status === 'pending' ? 'Wants it' : 'Borrowing'}</dt><dd>{period}</dd></div>}
@@ -490,10 +492,6 @@ function RequestDetails({ request, received, client, name, busy, actions, rating
           {canReview && <BorrowerReviewForm busy={busy} error={reviewError} onSubmit={onReview} />}
           {!received && request.status === 'returned' && <RatingPanel key={request.id}
             client={client} requestId={request.id} person={person} itemName={item?.name ?? 'this item'} />}
-          <div className="listing-detail-report">
-            <ReportButton client={client} itemId={received ? undefined : request.item_id}
-              userId={received ? request.borrower_id : item?.owner_id} subject={person} />
-          </div>
         </div>
       </div>
     </dialog>

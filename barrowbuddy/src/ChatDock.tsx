@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { RowSkeleton } from './Skeleton'
 import { ItemPreview } from './StudentListings'
 import { Avatar } from './Avatar'
+import { ReportButton } from './Reports'
 
 const isPhone = () => window.matchMedia('(max-width: 760px)').matches
 
@@ -40,6 +41,8 @@ function ChatWindow({ chat, client, studentId, front }: { chat: Chat; client: Su
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
             strokeLinejoin="round" aria-hidden="true"><path d="M20 7 12 3 4 7v10l8 4 8-4z M4 7l8 4 8-4 M12 11v10" /></svg>
         </button>
+        <ReportButton client={client} variant="icon" subject={name} userId={otherId || undefined}
+          itemId={studentId === thread.borrower_id ? thread.item_id : undefined} />
         <button type="button" className="chat-window-minimize"
           aria-label={`${chat.minimized ? 'Restore' : 'Minimize'} chat with ${name}`}
           title={`${chat.minimized ? 'Restore' : 'Minimize'} chat`}
